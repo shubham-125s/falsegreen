@@ -29,10 +29,11 @@ def git_sha() -> str:
 
 def new_run(config: Mapping[str, Any], seed: int, root: Path = Path("runs")) -> Path:
     run_id = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"
+    sha = git_sha()  # before writing: the run's own files would mark the tree dirty
     run_dir = root / run_id
     (run_dir / "outputs").mkdir(parents=True)  # fails if the run id already exists
     (run_dir / "config.yaml").write_text(yaml.safe_dump(dict(config), sort_keys=True))
-    (run_dir / "git_sha").write_text(git_sha() + "\n")
+    (run_dir / "git_sha").write_text(sha + "\n")
     (run_dir / "seed").write_text(f"{seed}\n")
     random.seed(seed)
     return run_dir

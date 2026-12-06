@@ -48,3 +48,8 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 
 ## D-010 pyarrow for parquet
 - Decision: added `pyarrow` (Apache-2.0) to read the HF parquet file. The `datasets` library would pull in far more dependencies for the same job.
+
+## D-011 The split is frozen; why its run says "-dirty"
+- The split was created on 2026-12-06 by run `runs/20261206T135229Z-9459e9`: dev 57, test 55, no overlap. From now on `data/splits/*.txt` are never regenerated (rule 3).
+- The run's `git_sha` reads `96cc4d4…-dirty`. The only uncommitted files were the run's own `config.yaml`, because `new_run` wrote it before reading the git state (an M0 bug). The code was clean at `96cc4d4`.
+- Fixed: `new_run` now reads the git state before writing anything (`tests/test_runs.py::test_git_sha_is_read_before_the_run_writes_files`). The run itself is left unchanged, because runs are immutable.
