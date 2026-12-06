@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+# final.py is the only reader; split.py writes the file once (open mode "x").
+ALLOWED = {Path("assay/eval/final.py"), Path("assay/data/split.py")}
+SKIP_DIRS = {".venv", ".git", "data", "runs", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
+
+
+def _code_files() -> list[Path]:
+    exts = {".py", ".ps1", ".sh", ".yaml", ".yml", ".toml", ".ipynb", ".cfg"}
+    return [
+        p.relative_to(ROOT)
+        for p in ROOT.rglob("*")
+        if p.suffix in exts
+        and p.is_file()
+        and p.relative_to(ROOT).parts[0] not in SKIP_DIRS
+        and p.name != "Makefile"
+    ] + [Path("Makefile")]
+
+
+def test_only_final_eval_touches_the_test_split() -> None:
+    needle = "test" + "_ids"  # split so this file does not match itself
+    offenders = [
+        str(p)
+        for p in _code_files()
+        if p not in ALLOWED and needle in (ROOT / p).read_text("utf-8", errors="ignore")
+    ]
+    assert offenders == []
+
+
+def test_leakage_scan_sees_the_package() -> None:
+    files = _code_files()
+    assert Path("assay/data/swebench.py") in files
+    assert Path("tests/test_data.py") in files
