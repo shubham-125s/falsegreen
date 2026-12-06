@@ -55,10 +55,12 @@ def build_script(eval_script: str, test_patch: str, base: str, *, extended: bool
             in_tests = True
         elif END in ln:
             in_tests = False
-        if ln == checkout or (in_tests and ln.endswith(" " + joined)):
+        if ln == checkout:
             ln = ln.removesuffix(joined) + "$E_FILES"
-            if ln.startswith("pytest "):  # one uncollectable file in E must not abort the run
-                ln = "pytest --continue-on-collection-errors " + ln.removeprefix("pytest ")
+        elif in_tests and ln.endswith(" " + joined):
+            # one process per file, as the harness runs its files: no cross-file interference,
+            # and a file that fails to import affects only itself
+            ln = f'for f in $E_FILES; do {ln.removesuffix(joined)}"$f"; done'
         out.append(ln)
     return "\n".join(out) + "\n"
 

@@ -31,8 +31,8 @@ def test_extended_script_swaps_file_list_and_goes_offline() -> None:
     s = lab.build_script(SCRIPT, TEST_PATCH, "BASE", extended=True)
     assert "git ls-tree --name-only BASE -- pkg/tests/" in s
     assert "git ls-tree --name-only BASE |" in s  # repo root, for test_root.py
-    # one uncollectable file must not abort the whole extended run
-    assert "pytest --continue-on-collection-errors -rA $E_FILES" in s
+    # one process per file: no cross-file interference, an unimportable file affects only itself
+    assert 'for f in $E_FILES; do pytest -rA "$f"; done' in s
     assert "git checkout BASE $E_FILES" in s
     assert "pip install --no-index --no-build-isolation --no-deps -e ." in s
     assert s.index("E_FILES=") < s.index("git checkout BASE $E_FILES")
