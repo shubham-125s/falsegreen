@@ -6,38 +6,71 @@ from typing import Any
 from assay.sandbox.docker import DockerSandbox, with_patch
 
 
-class FakeProc:
-    def __init__(self, timeout: bool = False) -> None:
-        self.timeout = timeout
-        self.calls: list[tuple[list[str], dict[str, Any]]] = []
+class FakeDocker:
+    """Fake `subprocess.run` (for docker kill/pull) and `subprocess.Popen` (for docker run).
 
-    def __call__(self, cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[bytes]:
-        self.calls.append((cmd, kw))
-        if self.timeout and cmd[1] == "run":
-            raise subprocess.TimeoutExpired(cmd, kw["timeout"], output=b"partial\r\n")
-        return subprocess.CompletedProcess(cmd, 0, stdout=b"out\n", stderr=b"")
+    With hang=True, `docker run` behaves like the real hang on Windows: communicate() times out
+    until the container has been killed.
+    """
+
+    def __init__(self, hang: bool = False) -> None:
+        self.hang = hang
+        self.events: list[str] = []
+        self.cmds: list[list[str]] = []
+        self.killed = False
+        self.stdin = b""
+
+    def run(self, cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[bytes]:
+        self.cmds.append(cmd)
+        self.events.append(cmd[1])
+        self.killed = self.killed or cmd[1] == "kill"
+        return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
+
+    def popen(self, cmd: list[str], **kw: Any) -> FakeDocker:
+        self.cmds.append(cmd)
+        self.popen_kw = kw
+        return self
+
+    def communicate(
+        self, input: bytes | None = None, timeout: float | None = None
+    ) -> tuple[bytes, None]:
+        self.events.append("communicate")
+        if input is not None:
+            self.stdin = input
+        if self.hang and not self.killed:
+            raise subprocess.TimeoutExpired("docker run", timeout or 0)
+        return (b"partial\r\n" if self.hang else b"out\n"), None
+
+    @property
+    def returncode(self) -> int:
+        return 137 if self.hang else 0
+
+
+def _sandbox(fake: FakeDocker, **kw: Any) -> DockerSandbox:
+    return DockerSandbox(proc=fake.run, popen=fake.popen, **kw)
 
 
 def test_run_is_isolated_and_sends_bytes() -> None:
-    proc = FakeProc()
-    res = DockerSandbox(proc=proc, memory="3g", cpus="2").run("img", "echo hi\n", timeout_s=60)
-    cmd, kw = proc.calls[0]
+    fake = FakeDocker()
+    res = _sandbox(fake, memory="3g", cpus="2").run("img", "echo hi\n", timeout_s=60)
+    cmd = fake.cmds[0]
     assert cmd[:2] == ["docker", "run"]
     assert cmd[cmd.index("--network") : cmd.index("--network") + 2] == ["--network", "none"]
     assert "--memory=3g" in cmd and "--cpus=2" in cmd and "--rm" in cmd
-    assert kw["input"] == b"echo hi\n"  # bytes: no \r\n translation on Windows
+    assert fake.stdin == b"echo hi\n"  # bytes: no \r\n translation on Windows
+    assert fake.popen_kw["stderr"] == subprocess.STDOUT
     assert (res.log, res.exit_code, res.timed_out) == ("out\n", 0, False)
 
 
-def test_timeout_kills_the_container_and_keeps_partial_output() -> None:
-    proc = FakeProc(timeout=True)
-    res = DockerSandbox(proc=proc).run("img", "sleep 999\n", timeout_s=1)
+def test_timeout_kills_the_container_before_collecting_output() -> None:
+    # Regression: subprocess.run waited for the pipes forever on Windows because the container
+    # kept running; the container must be killed first, then the output collected.
+    fake = FakeDocker(hang=True)
+    res = _sandbox(fake).run("img", "sleep 999\n", timeout_s=1)
     assert res.timed_out and res.log == "partial\n"
-    kill = proc.calls[1][0]
-    assert (
-        kill[:2] == ["docker", "kill"]
-        and kill[2] == proc.calls[0][0][proc.calls[0][0].index("--name") + 1]
-    )
+    assert fake.events == ["communicate", "kill", "communicate"]
+    name = fake.cmds[0][fake.cmds[0].index("--name") + 1]
+    assert fake.cmds[1] == ["docker", "kill", name]
 
 
 def test_with_patch_applies_with_harness_fallbacks_before_the_script() -> None:

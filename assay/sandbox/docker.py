@@ -12,6 +12,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel
 
 Proc = Callable[..., subprocess.CompletedProcess[bytes]]
+Popen = Callable[..., Any]
 
 
 class RunResult(BaseModel):
@@ -50,12 +51,13 @@ class DockerSandbox:
     def __init__(
         self,
         proc: Proc = subprocess.run,
+        popen: Popen = subprocess.Popen,
         docker: str = "docker",
         memory: str = "3g",
         cpus: str = "2",
         pids: int = 1024,
     ) -> None:
-        self.proc, self.docker = proc, docker
+        self.proc, self.popen, self.docker = proc, popen, docker
         self.limits = [f"--memory={memory}", f"--cpus={cpus}", f"--pids-limit={pids}"]
 
     def _cli(self, *args: str, **kw: Any) -> subprocess.CompletedProcess[bytes]:
@@ -86,16 +88,24 @@ class DockerSandbox:
             "-s",
         ]
         start = time.monotonic()
+        p = self.popen(
+            [self.docker, *cmd],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        timed_out = False
         try:
-            res = self._cli(*cmd, input=script.encode("utf-8"), timeout=timeout_s)
-        except subprocess.TimeoutExpired as e:
+            out, _ = p.communicate(script.encode("utf-8"), timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            # Kill the container first: until it stops, the docker client keeps the pipes open,
+            # and on Windows waiting for them (what subprocess.run does) hangs forever.
+            timed_out = True
             self._cli("kill", name)
-            return RunResult(
-                log=_text(e.output), exit_code=-1, timed_out=True, seconds=time.monotonic() - start
-            )
+            out, _ = p.communicate(timeout=120)
         return RunResult(
-            log=_text(res.stdout) + _text(res.stderr),
-            exit_code=res.returncode,
-            timed_out=False,
+            log=_text(out),
+            exit_code=-1 if timed_out else p.returncode,
+            timed_out=timed_out,
             seconds=time.monotonic() - start,
         )
