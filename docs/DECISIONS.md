@@ -30,3 +30,21 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 ## D-006 GitHub repository name and visibility
 - Decision: the remote is the private repo `falsegreen`; the project, package and docs keep the name Assay. The human chose the repo name; nothing in the code depends on it.
 - Private, because later milestones store issue text and candidate patches, and a public push cannot be fully retracted.
+
+## D-007 Data sources, versions and licenses (checked 2026-12-06)
+- Instances: HF `SWE-bench/SWE-bench_Verified` at revision `78f471bf655a3137b2e8a75af1501690ec009ec3` (500 rows, one `test` split). This is the official copy linked from the SWE-bench README; unlike `princeton-nlp/SWE-bench_Verified` (rev `c104f840…`, last changed 2025-02-18) it carries `image`, `eval_script` and `log_parser`. Saved to `data/raw/swebench_verified_<rev>.parquet` (gitignored). The dataset card states no license. The harness code (`SWE-bench/SWE-bench`, PyPI `swebench` 5.0.2) is MIT. Each instance's issue and code stay under its source repository's license.
+- Leaderboard entries: GitHub `SWE-bench/experiments` at commit `40f164d5b8f1d249bf95a6df8b74b577fd8e519d` (2026-09-03), which has 182 entries under `evaluation/verified/`. The repo has no LICENSE file, so we use its content for research only and redistribute nothing beyond ids and counts. `results/results.json` lists ids under `resolved`, `no_generation` and `no_logs`; this was checked on a 2024 entry and a 2026 entry.
+- Candidate patches: entries from before mid-2026 point at `s3://swe-bench-submissions/verified/<entry>/logs/<id>/{patch.diff,report.json,eval.sh,test_output.txt}`. Anonymous HTTPS listing and download work, so no AWS account is needed (the repo's `analysis/download_logs.py` also uses unsigned boto3). Newer entries point at the submitter's own GitHub repo (`assets.repo` in `metadata.yaml`); there is no `all_preds.jsonl` in S3. We use `logs/<id>/patch.diff`, the patch the harness actually applied.
+- Consequences: candidate sources are uniform only for S3-hosted entries. The pilot uses those first; the newer GitHub-hosted entries are added only if they share the same layout.
+
+## D-008 Repository subset
+- Context: no Docker yet (the human is installing Docker Desktop + WSL2); 54 GB free disk. Prebuilt per-instance images on Docker Hub (`swebench/sweb.eval.x86_64.<id>`) are about 1 GB compressed for sympy, pytest, requests, pylint, django and astropy, about 2 GB for xarray and about 3 GB for matplotlib, with shared base layers.
+- Decision: sympy (75), pytest (19), pylint (10), requests (8): 112 instances, all pure-Python with ~1 GB images. Django (231) is left out so it does not dominate; xarray and matplotlib are left out for image size; seaborn (2) and flask (1) are too small to stratify.
+- Consequences: findings generalise only to these four repos. Images are pulled one repo at a time and pruned afterwards.
+
+## D-009 Verifier-visible records are separate from gold records
+- Decision: `assay.data.models.Instance` holds only what the verifier may see (id, repo, base commit, version, issue text). The gold patch, test patch, FAIL_TO_PASS/PASS_TO_PASS, image and eval script live in `Gold`. `hints_text` is dropped: it is not issue text, and it can contain discussion of the fix.
+- Consequences: a verifier stage that takes only `Instance` and `Candidate` cannot reach gold data by accident (hard rule 1).
+
+## D-010 pyarrow for parquet
+- Decision: added `pyarrow` (Apache-2.0) to read the HF parquet file. The `datasets` library would pull in far more dependencies for the same job.
