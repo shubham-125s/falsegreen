@@ -1,0 +1,15 @@
+# USD per million tokens (Anthropic first-party API). Source: Anthropic pricing table, as of 2026-11-03.
+# The gateway refuses any model not listed here, so every call can be priced.
+# long_*: price tier that applies when a prompt exceeds long_prompt_tokens.
+claude-opus-5-5:
+  input_per_mtok: 4.00
+  output_per_mtok: 20.00
+claude-sonnet-5-5:
+  input_per_mtok: 2.00
+  output_per_mtok: 10.00
+claude-haiku-5-5:
+  input_per_mtok: 0.10
+  output_per_mtok: 0.50
+  long_prompt_tokens: 100000
+  long_input_per_mtok: 0.50
+  long_output_per_mtok: 2.50

@@ -1,0 +1,8 @@
+# Hard spending limits in USD, enforced by assay/llm/gateway.py before every model call.
+# Spend is summed from runs/ledger.jsonl (the source of truth).
+# A "run" is one end-to-end pipeline command that writes one runs/<id>/ directory.
+total_usd: 50.0
+per_run_usd: 5.0
+# One instance (repo + issue + candidate patch) may spend at most 5% of a run,
+# so a single pathological instance cannot starve the rest of the run.
+per_instance_usd: 0.25
