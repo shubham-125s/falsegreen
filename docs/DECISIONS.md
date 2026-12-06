@@ -75,3 +75,7 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - Context: `CLAUDE.md` hard rule 3 said the final test run happens in M6; `docs/ROADMAP.md` puts it in M7 ("calibration, ablations, single final run on test split"), with router thresholds frozen in M6. The original pre-registration skeleton also said M7.
 - Decision: M7. Running the test split before calibration and ablations are fixed would invite tuning after looking at it. `CLAUDE.md`, `PREREGISTRATION.md` and the roadmap now agree.
 - The human delegated decisions like this on 2026-12-06 ("full control ... dont wait for my approval").
+
+## D-016 Extended pytest runs continue past collection errors; requests and httpbin
+- Pilot attempt 1 (aborted, no outputs kept) showed `pytest` stopping its whole session when one file in E could not be imported (for pytest-6202, `testing/test_junitxml.py` needs `xmlschema`, which the image lacks). Extended runs now pass `--continue-on-collection-errors`, so the other files still run. Under the label rule, tests of an unimportable file count as missing, so a candidate that breaks an import is still caught. Official-mode scripts are unchanged.
+- Old requests versions (e.g. psf__requests-1724, -1766) call the live httpbin.org. With no network (rule 5), their gold runs fail official tests, and the pre-registered rule excludes them as broken environments. A possible upgrade, deferred to M2: a local httpbin container on an `--internal` Docker network (no internet).

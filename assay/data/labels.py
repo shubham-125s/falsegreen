@@ -57,6 +57,8 @@ def build_script(eval_script: str, test_patch: str, base: str, *, extended: bool
             in_tests = False
         if ln == checkout or (in_tests and ln.endswith(" " + joined)):
             ln = ln.removesuffix(joined) + "$E_FILES"
+            if ln.startswith("pytest "):  # one uncollectable file in E must not abort the run
+                ln = "pytest --continue-on-collection-errors " + ln.removeprefix("pytest ")
         out.append(ln)
     return "\n".join(out) + "\n"
 
