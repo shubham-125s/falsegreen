@@ -1,0 +1,10 @@
+# M1 pilot: labels for a few dev instances, end to end (docs/PREREGISTRATION.md "Definitions").
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+n_instances: 10      # stratified by repo over dev instances with >= 1 plausible candidate
+k_candidates: 3      # distinct plausible patches per instance (after dedupe)
+reps: 2              # runs per patch; a test counts only if it behaves the same in every run
+timeout_s: 900       # per run; a gold timeout on E falls back to the official files
+seed: 20261206
+docker: docker
+memory: 2g           # the laptop has 5.8 GB RAM; WSL2 gets about half by default
+cpus: "2"
