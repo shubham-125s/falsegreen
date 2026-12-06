@@ -32,7 +32,10 @@ Terms:
 - **Source:** see D-007. Instances come from HF `SWE-bench/SWE-bench_Verified` at revision `78f471bf…`; candidates and outcomes come from `SWE-bench/experiments` at `40f164d5…`, with patches from `s3://swe-bench-submissions`.
 - **Instance selection rule:** every Verified instance from `sympy/sympy`, `pytest-dev/pytest`, `pylint-dev/pylint` and `psf/requests` (112 instances; reasons in D-008). Config: `config/split.yaml`.
 - **Split:** unit = instance, so all candidates of an instance fall in the same split. Stratified by repository: per repo, a seeded shuffle, then floor(n x 0.5) to test, so odd counts give the extra instance to dev. `test_frac = 0.5`, seed `20261206`. Dry run: dev 57, test 55, produced by `assay/data/split.py`. The run is recorded in `runs/`. Ids are in `data/splits/dev_ids.txt` and `test_ids.txt`.
-- **Candidate selection:** to be fixed before the pilot. Plausible candidates from S3-hosted entries; per instance, at most K deduplicated candidates, sampled with the same seed; K is chosen from the pilot's runtime.
+- **Candidate selection:** plausible candidates come from entries whose logs are in S3 (D-012). Identical patches are merged (D-012). Per instance, at most K distinct candidates are sampled, seeded by `"{seed}:{instance_id}"`.
+  - K = 3 in the pilot (`config/pilot.yaml`).
+  - The K for the full labelling run is set from the pilot's measured runtime and recorded here before that run.
+- **Pilot:** 10 dev instances with at least one plausible candidate, allocated to repositories by largest remainder and sampled with the seed (`assay/data/pilot.py`). Pilot instances stay in dev.
 - **Exclusions:** see "Not labelled" above.
 
 ## Hypotheses

@@ -53,3 +53,20 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - The split was created on 2026-12-06 by run `runs/20261206T135229Z-9459e9`: dev 57, test 55, no overlap. From now on `data/splits/*.txt` are never regenerated (rule 3).
 - The run's `git_sha` reads `96cc4d4…-dirty`. The only uncommitted files were the run's own `config.yaml`, because `new_run` wrote it before reading the git state (an M0 bug). The code was clean at `96cc4d4`.
 - Fixed: `new_run` now reads the git state before writing anything (`tests/test_runs.py::test_git_sha_is_read_before_the_run_writes_files`). The run itself is left unchanged, because runs are immutable.
+
+## D-012 Candidate pool: S3-hosted entries; official outcome from results.json or per_instance_details.json
+- Only entries whose logs are in S3 are used. Some have no `results/results.json` but do have `per_instance_details.json`, with a `resolved` flag per instance; that file is used instead. Entries with neither are skipped. One entry spells its metadata file `metadata.yml`. The pilot run's `summary.json` records the counts.
+- All downloads are cached in `data/raw/experiments/`. A 404 is cached as a `.404` marker, because the sources are pinned.
+- Candidates are the `patch.diff` files the harness applied. Duplicates are merged after dropping `index` lines and trailing whitespace; the representative is the alphabetically first entry, and its patch is used byte for byte.
+- Sampling is per instance, seeded by `"{seed}:{instance_id}"`, so it does not depend on instance order.
+
+## D-013 Running gold and candidate patches
+- Container: the official prebuilt image (`Gold.image`) with `--network none`, memory, CPU and pid limits, and `--rm`. The script is sent as bytes on stdin; Windows text mode would turn `\n` into `\r\n`. `exec 2>&1` merges stderr into stdout, because the test-output markers appear only in the `set -x` trace on stderr.
+- The patch is applied with the harness's three fallbacks (`git apply`, `git apply --reject`, `patch --fuzz=5`). If all fail, the log says `ASSAY_APPLY_FAILED`.
+- With no network, `python -m pip install ...` becomes `pip install --no-index --no-build-isolation --no-deps ...`. Dev instances use only `-e .` or `.`. The gold sanity check (gold must pass the official F2P and P2P tests in our container) catches any breakage this causes.
+- Each container result is cached in `.cache/sandbox/<sha256>.json`, keyed on image, timeout and script; the script ends with `# assay rep N`, so repeated runs get distinct keys. A stopped run resumes from the cache.
+
+## D-014 Log parsing
+- The parsers copy swebench 5.0.2's `log_parsers/python.py`: `parse_log_pytest` for pytest, and the `_options` variant for requests and pylint. Sympy is the exception: its test names are qualified by file (`path.py::test_x`), because E spans several files and bare names collide. The official check strips the file part again and keeps only the official files.
+- Older leaderboard logs have no start/end markers, so a log without markers is parsed whole.
+- Check: an ad hoc pre-pilot check showed the parsers reproduce `resolved` on official dev logs. It is not a committed run, so no figure is given here. The pilot's `official_agree` column measures agreement on our own runs.
