@@ -1,0 +1,22 @@
+{
+  "by_repo": {
+    "psf/requests": {
+      "dev": 4,
+      "test": 4
+    },
+    "pylint-dev/pylint": {
+      "dev": 5,
+      "test": 5
+    },
+    "pytest-dev/pytest": {
+      "dev": 10,
+      "test": 9
+    },
+    "sympy/sympy": {
+      "dev": 38,
+      "test": 37
+    }
+  },
+  "dev": 57,
+  "test": 55
+}
