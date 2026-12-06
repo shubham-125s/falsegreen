@@ -26,3 +26,7 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 ## D-005 Windows task runner
 - Decision: `make.ps1` mirrors the Makefile targets, because `make` is not installed on the dev machine. CI uses the Makefile on Ubuntu.
 - `astral-sh/setup-uv` is pinned to an exact tag (`v10.4.2`), because that repo publishes no floating major tag.
+
+## D-006 GitHub repository name and visibility
+- Decision: the remote is the private repo `falsegreen`; the project, package and docs keep the name Assay. The human chose the repo name; nothing in the code depends on it.
+- Private, because later milestones store issue text and candidate patches, and a public push cannot be fully retracted.
