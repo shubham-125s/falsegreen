@@ -70,3 +70,8 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - The parsers copy swebench 5.0.2's `log_parsers/python.py`: `parse_log_pytest` for pytest, and the `_options` variant for requests and pylint. Sympy is the exception: its test names are qualified by file (`path.py::test_x`), because E spans several files and bare names collide. The official check strips the file part again and keeps only the official files.
 - Older leaderboard logs have no start/end markers, so a log without markers is parsed whole.
 - Check: an ad hoc pre-pilot check showed the parsers reproduce `resolved` on official dev logs. It is not a committed run, so no figure is given here. The pilot's `official_agree` column measures agreement on our own runs.
+
+## D-015 The final test-split run is in M7, not M6
+- Context: `CLAUDE.md` hard rule 3 said the final test run happens in M6; `docs/ROADMAP.md` puts it in M7 ("calibration, ablations, single final run on test split"), with router thresholds frozen in M6. The original pre-registration skeleton also said M7.
+- Decision: M7. Running the test split before calibration and ablations are fixed would invite tuning after looking at it. `CLAUDE.md`, `PREREGISTRATION.md` and the roadmap now agree.
+- The human delegated decisions like this on 2026-12-06 ("full control ... dont wait for my approval").

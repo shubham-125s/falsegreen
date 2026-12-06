@@ -39,16 +39,31 @@ Terms:
 - **Exclusions:** see "Not labelled" above.
 
 ## Hypotheses
-- H1: Stage 1-2 features beat B0 on dev.
-- H2: Differential signals add measurable value over H1.
-- H3: The cascade reaches B1-level accuracy at lower cost per verdict.
-(Each with the metric and the margin that counts as support. To be filled in before any verifier output exists.)
+Unit of analysis: one labelled (instance, candidate) pair, with every pair weighted equally (duplicate group sizes are reported, not used as weights). Positive class: label 1 (wrong). All comparisons are made on the same pairs.
+
+- **H1: Stage 1-2 features beat B0 on dev.**
+  - B0 says "trust" for every plausible patch. Its recall is 0, and its PR-AUC equals the share of wrong patches.
+  - Supported if the PR-AUC of stages 1-2 exceeds B0's by at least **0.10** absolute, and the lower bound of the 95% CI of the paired difference is above 0.
+- **H2: Differential signals add value over H1.**
+  - Supported if adding stage 3 raises PR-AUC by at least **0.05** over stages 1-2, and the lower bound of the 95% CI of the paired difference is above 0.
+  - Each stage-3 signal is also reported as a one-at-a-time ablation.
+- **H3: The cascade matches B1 at lower cost.**
+  - Supported if both of these hold:
+    - the lower bound of the 95% CI of (cascade PR-AUC minus B1 PR-AUC) is above **-0.05** (non-inferiority);
+    - the cascade's mean dollars per verdict is at most **50%** of B1's.
+  - Seconds per verdict are reported alongside but do not count toward support.
+- **Inconclusive:** if a CI is too wide to tell support from refutation, the result is reported as inconclusive, with the sample size. It is not reported as support.
 
 ## Metrics
-Precision and recall for label 1 at a fixed false-alarm rate; PR-AUC; calibration (ECE, reliability curve); dollars and seconds per verdict; bootstrap 95% CIs.
+- **Primary:** PR-AUC for label 1.
+- **Operating point:** precision and recall for label 1 at a false-alarm rate of **10%**. The false-alarm rate is the share of label-0 pairs flagged as wrong.
+- **Calibration:** ECE with 10 equal-mass bins, plus a reliability curve.
+- **Cost:** dollars per verdict, taken from `runs/ledger.jsonl`, and wall-clock seconds per verdict, including sandbox time.
+- **Uncertainty:** 95% CIs from a bootstrap that resamples instances, not pairs, because candidates of one instance are correlated. 2,000 resamples, seed `20261206`. Comparisons between two systems use a paired bootstrap over the same resamples.
+- **Verdict mapping:** `trust` / `review` / `reject` come from two thresholds on P(wrong). They are chosen on dev to meet the 10% false-alarm rate and frozen in M6.
 
 ## Analysis rules
-- Tune only on dev. The test split is run once, in M6 (as in `CLAUDE.md`).
+- Tune only on dev. The test split is run once, in M7 (D-015).
 - Report all baselines and all negative results.
 - Any deviation from this file is logged below with date and reason.
 
