@@ -32,14 +32,25 @@ class Row(BaseModel):
     submitter: str
     group_size: int  # entries that submitted this same patch
     e_mode: str  # "extended" or "official" (gold run of E timed out)
-    status: str  # labelled | gold_broken | timeout | apply_failed
+    status: str  # labelled | gold_broken | timeout | apply_failed | infra_error
     label: int | None
     broken: list[str]
     official_agree: bool | None  # our run of the official tests also says "resolved"
     seconds: float
 
 
+def executed(r: RunResult) -> bool:
+    """The container ran our script: it reached the tests or reported a failed patch apply.
+
+    Anything else (a container that never started, an engine error) is no evidence about the
+    patch and must never become a label: "all tests missing" would read as "wrong".
+    """
+    return lab.START in r.log or "ASSAY_APPLY_FAILED" in r.log
+
+
 class CachedSandbox:
+    """Caches only executed runs, so infrastructure failures are retried on the next run."""
+
     def __init__(self, inner: Sandbox, cache: Path) -> None:
         self.inner, self.cache = inner, cache
 
@@ -49,8 +60,9 @@ class CachedSandbox:
         if path.exists():
             return RunResult.model_validate_json(path.read_text("utf-8"))
         res = self.inner.run(image, script, timeout_s)
-        self.cache.mkdir(parents=True, exist_ok=True)
-        path.write_text(res.model_dump_json(), "utf-8")
+        if executed(res):
+            self.cache.mkdir(parents=True, exist_ok=True)
+            path.write_text(res.model_dump_json(), "utf-8")
         return res
 
 
@@ -86,12 +98,13 @@ def label_instance(
     e_mode = "extended"
     script = lab.build_script(gold.eval_script, gold.test_patch, inst.base_commit, extended=True)
     gold_runs = _runs(sb, gold.image, gold.patch, script, reps, timeout_s)
-    if any(r.timed_out for r in gold_runs):
+    if all(executed(r) for r in gold_runs) and any(r.timed_out for r in gold_runs):
         e_mode = "official"
         script = lab.build_script(
             gold.eval_script, gold.test_patch, inst.base_commit, extended=False
         )
         gold_runs = _runs(sb, gold.image, gold.patch, script, reps, timeout_s)
+    gold_infra = not all(executed(r) for r in gold_runs)
     gold_st = [lab.parse_log(inst.repo, r.log) for r in gold_runs]
     gold_ok = not any(r.timed_out for r in gold_runs) and all(
         lab.officially_resolved(inst.repo, st, gold.fail_to_pass, gold.pass_to_pass, files)
@@ -107,21 +120,24 @@ def label_instance(
             e_mode=e_mode,
             broken=[],
         )
-        if not gold_ok:
-            rows.append(
-                Row(**common, status="gold_broken", label=None, official_agree=None, seconds=0.0)
-            )
+        if gold_infra or not gold_ok:
+            status = "infra_error" if gold_infra else "gold_broken"
+            rows.append(Row(**common, status=status, label=None, official_agree=None, seconds=0.0))
             continue
         runs = _runs(sb, gold.image, cand.patch, script, reps, timeout_s)
         secs = sum(r.seconds for r in runs)
-        if any(r.timed_out for r in runs):
+        unlabelled = (
+            "apply_failed"
+            if any("ASSAY_APPLY_FAILED" in r.log for r in runs)
+            else "infra_error"
+            if not all(executed(r) for r in runs)
+            else "timeout"
+            if any(r.timed_out for r in runs)
+            else None
+        )
+        if unlabelled:
             rows.append(
-                Row(**common, status="timeout", label=None, official_agree=None, seconds=secs)
-            )
-            continue
-        if any("ASSAY_APPLY_FAILED" in r.log for r in runs):
-            rows.append(
-                Row(**common, status="apply_failed", label=None, official_agree=None, seconds=secs)
+                Row(**common, status=unlabelled, label=None, official_agree=None, seconds=secs)
             )
             continue
         st = [lab.parse_log(inst.repo, r.log) for r in runs]

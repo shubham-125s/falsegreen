@@ -83,3 +83,8 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 ## D-017 Container timeouts: kill the container before collecting output
 - Pilot attempt 3 hung for about 2 hours on one pytest-7324 candidate whose tests loop forever at 100% CPU. The 900 s timeout never took effect: on Windows, `subprocess.run(timeout=...)` kills the docker client and then waits for the output pipes, which stay open while the container runs. The `docker kill` meant to follow never ran.
 - Fix: `DockerSandbox.run` uses `Popen` directly. On timeout it kills the container by name first, then collects the partial output (with a 120 s cap). Checked against real Docker: a 120 s sleep with a 5 s timeout returned in 5.6 s with partial output and no leftover container.
+
+## D-018 Runs that never started are infrastructure errors, never labels
+- During pilot attempt 4, one sympy-12481 container stayed in Docker's "Created" state and never started; even `docker rm -f` hung, and Docker Desktop had to be restarted. Under the label rule, a run with no output reads as "every test missing", which would have labelled a candidate **wrong** because of the infrastructure.
+- Rule: a run counts only if its log contains the test-output start marker or `ASSAY_APPLY_FAILED`. Otherwise the pair gets status `infra_error` and no label (for gold, every candidate of the instance does). Such runs are not cached, so rerunning the pilot retries them. Precedence for candidates: `apply_failed`, then `infra_error`, then `timeout`, then labelled.
+- The existing cache (31 runs) was checked: every entry had executed.
