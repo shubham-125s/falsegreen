@@ -1,0 +1,13 @@
+# M2: primary labels for every dev instance with >= 1 plausible candidate (never the test split).
+# Same label settings as the pilot (config/pilot.yaml); K pinned in docs/PREREGISTRATION.md.
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+n_instances: null    # all of them
+k_candidates: 3      # distinct plausible patches per instance (after dedupe)
+reps: 2              # runs per patch; a test counts only if it behaves the same in every run
+timeout_s: 900       # per run; a gold timeout on E falls back to the official files
+seed: 20261206
+docker: docker
+memory: 2g           # per container; workers are measured from the engine's CPUs and memory
+cpus: "2"
+cache: runs/cache    # content-addressed, gitignored; makes the run resumable
+output: dev

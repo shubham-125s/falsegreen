@@ -8,3 +8,4 @@ data/raw/
 .env
 .claude/settings.local.json
 Assay-Claude-Code-Kit.zip
+runs/cache/

@@ -1,17 +1,19 @@
-"""M1 pilot: build labels for a few dev instances end to end.
+"""Build labels for dev instances end to end (M1 pilot, M2 full dev run).
 
-Run: `uv run python -m assay.data.pilot` (config/pilot.yaml). Writes runs/<id>/outputs/ and
-data/labels/pilot.csv. Container results are cached in .cache/sandbox/, so a rerun resumes.
+Run: `uv run python -m assay.data.pilot [config]` (default config/pilot.yaml; the full dev run
+is config/labels_dev.yaml). Writes runs/<id>/outputs/ and data/labels/<output>.csv. Container
+results are cached in runs/cache/ (gitignored), so a rerun resumes where it stopped.
 """
 
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
 import random
 import re
 import shutil
+import statistics
+import sys
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -25,6 +27,8 @@ from assay.data.models import Candidate, Gold, Instance
 from assay.data.split import dev_ids
 from assay.data.swebench import load_gold, load_instances
 from assay.runs import new_run, write_summary
+from assay.sandbox.batch import run_batch, workers_for
+from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox, RunResult, Sandbox, with_patch
 
 
@@ -39,6 +43,7 @@ class Row(BaseModel):
     broken: list[str]
     official_agree: bool | None  # our run of the official tests also says "resolved"
     seconds: float
+    reason: str = ""  # why an instance-level infrastructure failure happened
 
 
 # bash's report of a child killed by SIGKILL (the OOM killer): its tests are missing, not failed
@@ -57,24 +62,6 @@ def executed(r: RunResult) -> bool:
     if lab.START not in r.log:
         return False
     return r.timed_out or (lab.END in r.log and not KILLED.search(r.log))
-
-
-class CachedSandbox:
-    """Caches only executed runs, so infrastructure failures are retried on the next run."""
-
-    def __init__(self, inner: Sandbox, cache: Path) -> None:
-        self.inner, self.cache = inner, cache
-
-    def run(self, image: str, script: str, timeout_s: int) -> RunResult:
-        key = hashlib.sha256(f"{image}\n{timeout_s}\n{script}".encode()).hexdigest()
-        path = self.cache / f"{key}.json"
-        if path.exists():
-            return RunResult.model_validate_json(path.read_text("utf-8"))
-        res = self.inner.run(image, script, timeout_s)
-        if executed(res):
-            self.cache.mkdir(parents=True, exist_ok=True)
-            path.write_text(res.model_dump_json(), "utf-8")
-        return res
 
 
 def pick(by_repo: Mapping[str, Sequence[str]], n: int, seed: int) -> list[str]:
@@ -163,6 +150,10 @@ def label_instance(
     return rows
 
 
+def _gib(mem: str) -> int:
+    return int(float(mem.lower().removesuffix("g")) * 1024**3)
+
+
 def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     dataset = Path(cfg["dataset"])
@@ -175,33 +166,65 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     for iid in dev:
         if pool[iid]:
             by_repo[insts[iid].repo].append(iid)
-    ids = pick(by_repo, cfg["n_instances"], cfg["seed"])
+    n = cfg.get("n_instances")  # None: every dev instance with a plausible candidate
+    ids = pick(by_repo, n, cfg["seed"]) if n else sorted(i for v in by_repo.values() for i in v)
 
     run_dir = new_run(cfg, cfg["seed"])
     docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
-    sb = CachedSandbox(docker, Path(".cache/sandbox"))
-    rows: list[Row] = []
+    sb = CachedSandbox(docker, Path(cfg.get("cache", "runs/cache")), docker.fingerprint, executed)
+    ncpu, mem = docker.capacity()
+    workers = cfg.get("workers") or workers_for(ncpu, mem, _gib(cfg["memory"]), float(cfg["cpus"]))
     distinct: dict[str, int] = {}
-    for n, iid in enumerate(ids, 1):
+    disk: dict[str, int] = {}
+
+    def job(iid: str) -> list[Row]:
         groups = lab.dedupe(lb.candidates(cache, iid, pool[iid]))
         distinct[iid] = len(groups)
         chosen = lab.sample(groups, cfg["k_candidates"], cfg["seed"])
-        print(
-            f"[{n}/{len(ids)}] {iid}: {len(pool[iid])} plausible, {len(groups)} distinct",
-            flush=True,
-        )
-        rows += label_instance(insts[iid], golds[iid], chosen, sb, cfg["reps"], cfg["timeout_s"])
-        docker.remove(golds[iid].image)  # disk: one instance image at a time (no-op if unused)
+        print(f"{iid}: {len(pool[iid])} plausible, {len(groups)} distinct", flush=True)
+        image = golds[iid].image
+        try:
+            rows = label_instance(insts[iid], golds[iid], chosen, sb, cfg["reps"], cfg["timeout_s"])
+            disk[iid] = docker.image_size(image)  # 0 if every run was cached (never pulled)
+        finally:
+            docker.remove(image)  # disk: images do not pile up
+        return rows
 
-    out = run_dir / "outputs" / "pilot_labels.csv"
+    rows: list[Row] = []
+    for iid, got, reason in run_batch(ids, job, workers):
+        if got is None:  # the instance failed outside any container run: recorded, not fatal
+            inst = insts[iid]
+            rows.append(
+                Row(
+                    instance_id=iid,
+                    repo=inst.repo,
+                    submitter="",
+                    group_size=0,
+                    e_mode="",
+                    status="infra_error",
+                    label=None,
+                    broken=[],
+                    official_agree=None,
+                    seconds=0.0,
+                    reason=reason,
+                )
+            )
+            print(f"{iid}: FAILED {reason}", flush=True)
+        else:
+            rows += got
+
+    name = cfg.get("output", "pilot")
+    out = run_dir / "outputs" / f"{name}_labels.csv"
     with out.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(Row.model_fields))
         w.writeheader()
         for r in rows:
             w.writerow({**r.model_dump(), "broken": ";".join(r.broken)})
     Path("data/labels").mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(out, "data/labels/pilot.csv")
+    shutil.copyfile(out, f"data/labels/{name}.csv")
     counts = Counter(f"{r.status}:{r.label}" if r.status == "labelled" else r.status for r in rows)
+    secs = sb.run_seconds
+    sizes = [v for v in disk.values() if v]
     summary = {
         "instances": ids,
         "s3_entries": len(lb.s3_entries(cache)),
@@ -211,10 +234,25 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
         "rows": len(rows),
         "counts": dict(sorted(counts.items())),
         "official_disagreements": sum(r.official_agree is False for r in rows),
+        "workers": workers,
+        "engine": {"cpus": ncpu, "memory_bytes": mem},
+        "harness": docker.fingerprint,
+        "container_runs": {
+            "cache_hits": sb.hits,
+            "cache_misses": sb.misses,
+            "hit_rate": round(sb.hits / max(1, sb.hits + sb.misses), 4),
+            "seconds_mean": round(statistics.mean(secs), 1) if secs else None,
+            "seconds_median": round(statistics.median(secs), 1) if secs else None,
+        },
+        "image_bytes": {
+            "instances_measured": len(sizes),
+            "mean": int(statistics.mean(sizes)) if sizes else None,
+            "max": max(sizes, default=None),
+        },
     }
     write_summary(run_dir, summary)
     print(run_dir, json.dumps(summary, indent=1))
 
 
 if __name__ == "__main__":
-    main()
+    main(*map(Path, sys.argv[1:2]))
