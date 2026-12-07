@@ -101,3 +101,18 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - Check: the pilot rerun under the new rules (`runs/20261207T024156Z-a13551`, commit `aa0b498`) gives a byte-identical label table.
 - Deferred to M2: `--cap-drop=ALL` and `no-new-privileges` in the sandbox (needs real-container checks, since the cache key does not include run flags); putting resource limits into the cache key; a local httpbin for requests (D-016).
 - Not done: a base-commit run to separate candidate regressions from tests the gold patch fixed incidentally. The four pilot label-1 pairs were checked by hand against their patches and failing tests: in sympy-22456 all three candidates make `String.args` hold a raw `str`, which raises in `sympy/codegen/tests/test_cnodes.py::test_sizeof`; in pytest-7324 one candidate makes `-k None` select every test. The label rule (G_pass = passes under gold) is unchanged.
+
+## D-020 M2 sandbox: hardening, cache layout, concurrency
+- **Hardening.** Every run is a fresh container from the instance's official SWE-bench image (`--rm`), so the patch always lands on a fresh copy of the repo. Flags: `--network none`, memory/CPU/pid limits, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, plus the kill-on-timeout from D-017.
+- **Not done, and why.**
+  - Non-root user: the images own `/testbed` and the conda environment as root, and the eval scripts write to both (`git checkout`, `pip install -e`). Running as another uid would need a recursive `chown` per run. Root without capabilities cannot override file permissions, chown, or load modules.
+  - Read-only root filesystem: the tests write into `/testbed` and site-packages.
+- **Effect on results.** Without `CAP_DAC_OVERRIDE`, root obeys file permissions. pytest's `test_cache_failure_warns` passes now (ad hoc smoke check, not a committed run); before, root wrote into the read-only directory anyway. Labels from here on use the hardened sandbox.
+- **Cache.** Key = sha256(harness fingerprint, image, timeout, script). The image identifies the instance, the script holds the patch and the test selection, and the fingerprint is `HARNESS_VERSION` plus every docker flag. So this is the (instance, patch hash, test selection, harness version) key of `prompts/M2.md`.
+  - Storage: one gzip JSON file per key under `runs/cache/`, written to a temp file and then renamed. This deviates from "JSONL or parquet": one appended JSONL shared by parallel workers would need a lock, and a killed run could leave a torn last line.
+  - `runs/cache/` is gitignored, because it holds full container logs. Committed runs keep the label tables and summaries (rule 2).
+  - Only runs that are evidence are cached, so infrastructure failures are retried.
+  - The old `.cache/sandbox/` (pilot, pre-hardening) is not reused.
+- **Concurrency.** Workers = min(engine memory // container memory, engine CPUs // CPUs per container), at least 1, measured from `docker info` at run start. On this laptop the engine has about 3 GB, so it is 1 worker. Raising it needs more WSL memory (`.wslconfig`), not code.
+- **Failures.** An exception while handling one instance (pull failure, network error fetching candidates) becomes one `infra_error` row with the reason. The batch goes on.
+- **Measurements** in each run's `summary.json`: container seconds per executed run (mean, median), cache hits and misses, and image bytes per instance.
