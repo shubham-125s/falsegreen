@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M2 (M1 complete)
-**Last session:** 2026-12-07, M1 close-out (branch `m1`)
+**Current milestone:** M2, in progress (M1 complete)
+**Last session:** 2026-12-07, M2 on branch `m2`; work moves to a new laptop
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -17,7 +17,9 @@
   - Pre-registration committed and reviewed: **met under delegation** (D-019); the human's own review is still open, see below.
 
 ## In progress
-- (nothing)
+- M2 built and committed: hardened sandbox (`--cap-drop=ALL`, `no-new-privileges`), content-addressed cache (`assay/sandbox/cache.py`, `runs/cache/`), batch runner (`assay/sandbox/batch.py`), real-container egress test (`tests/test_sandbox_docker.py`), dataset fetch (`assay/data/fetch.py`). D-020; K = 3 pre-registered.
+- Full dev labelling (`config/labels_dev.yaml`) was **stopped on purpose at instance 25 of 55** when work moved to another laptop. No run was recorded (the aborted run folder had no outputs and was deleted). The finished container results are in the cache, handed over as `assay-cache.zip` (outside git).
+- Measured on the old laptop (not a committed run): sympy instances take about 40 min each with one 2 GB worker; the run log showed no instance failures.
 
 ## Blocked / questions for the human
 - Optional: read `docs/PREREGISTRATION.md` when back. It is FINAL; any change you want goes in its deviations log, ideally before M3 produces verifier output.
@@ -35,4 +37,10 @@ Spent so far: $0.00 of $50.00 (no `runs/ledger.jsonl` yet; no real model call ma
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-- Merge `m1` into `main`, branch `m2`, `/start`, read `prompts/M2.md`.
+1. New machine setup: Docker Desktop running (and give WSL more memory if possible: workers are measured, so more RAM means more parallel containers); `git clone`, `git checkout m2`, `.\make.ps1 setup`, `uv run python -m assay.data.fetch`; copy `.env` by hand.
+2. Unzip `assay-cache.zip` so its files land in `runs/cache/` (the zip holds a `cache` folder: extract it into `runs/`). Same code and config mean the same cache keys, so finished runs are hits.
+3. `uv run python -m assay.data.pilot config/labels_dev.yaml` (several hours; resumable: rerun after any interruption).
+4. Rerun the same command once more: it must be 100% cache hits with an identical `data/labels/dev.csv` (M2 acceptance). Check `infra_error` rows and rerun if any are download failures.
+5. Then: decide on the local httpbin for `requests` (D-016), run the `reviewer` subagent, `/wrap`, merge `m2` into `main` (no `gh` CLI was installed on the old laptop: merge locally with `--no-ff`).
+
+Working agreements (carry over; they were in the old laptop's local notes): the human delegated full control (D-019); commit after each green step with a Conventional Commit subject **and** a description body, with no AI/Claude attribution lines; never raise `config/budget.yaml`.
