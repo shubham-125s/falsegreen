@@ -5,6 +5,7 @@ description = "Cost-aware verifier for AI-written code patches"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=1.0",
+    "pyarrow>=26.0.1",
     "pydantic>=2.7",
     "pyyaml>=6.0",
 ]
@@ -33,6 +34,10 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 strict = true
 files = ["assay", "tests"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*"]  # ships no stubs or py.typed
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,9 @@
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+dataset_revision: 78f471bf655a3137b2e8a75af1501690ec009ec3
+repos:
+- sympy/sympy
+- pytest-dev/pytest
+- pylint-dev/pylint
+- psf/requests
+seed: 20261206
+test_frac: 0.5

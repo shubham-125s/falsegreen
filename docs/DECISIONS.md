@@ -30,3 +30,74 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 ## D-006 GitHub repository name and visibility
 - Decision: the remote is the private repo `falsegreen`; the project, package and docs keep the name Assay. The human chose the repo name; nothing in the code depends on it.
 - Private, because later milestones store issue text and candidate patches, and a public push cannot be fully retracted.
+
+## D-007 Data sources, versions and licenses (checked 2026-12-06)
+- Instances: HF `SWE-bench/SWE-bench_Verified` at revision `78f471bf655a3137b2e8a75af1501690ec009ec3` (500 rows, one `test` split). This is the official copy linked from the SWE-bench README; unlike `princeton-nlp/SWE-bench_Verified` (rev `c104f840…`, last changed 2025-02-18) it carries `image`, `eval_script` and `log_parser`. Saved to `data/raw/swebench_verified_<rev>.parquet` (gitignored). The dataset card states no license. The harness code (`SWE-bench/SWE-bench`, PyPI `swebench` 5.0.2) is MIT. Each instance's issue and code stay under its source repository's license.
+- Leaderboard entries: GitHub `SWE-bench/experiments` at commit `40f164d5b8f1d249bf95a6df8b74b577fd8e519d` (2026-09-03), which has 182 entries under `evaluation/verified/`. The repo has no LICENSE file, so we use its content for research only and redistribute nothing beyond ids and counts. `results/results.json` lists ids under `resolved`, `no_generation` and `no_logs`; this was checked on a 2024 entry and a 2026 entry.
+- Candidate patches: entries from before mid-2026 point at `s3://swe-bench-submissions/verified/<entry>/logs/<id>/{patch.diff,report.json,eval.sh,test_output.txt}`. Anonymous HTTPS listing and download work, so no AWS account is needed (the repo's `analysis/download_logs.py` also uses unsigned boto3). Newer entries point at the submitter's own GitHub repo (`assets.repo` in `metadata.yaml`); there is no `all_preds.jsonl` in S3. We use `logs/<id>/patch.diff`, the patch the harness actually applied.
+- Consequences: candidate sources are uniform only for S3-hosted entries. The pilot uses those first; the newer GitHub-hosted entries are added only if they share the same layout.
+
+## D-008 Repository subset
+- Context: no Docker yet (the human is installing Docker Desktop + WSL2); 54 GB free disk. Prebuilt per-instance images on Docker Hub (`swebench/sweb.eval.x86_64.<id>`) are about 1 GB compressed for sympy, pytest, requests, pylint, django and astropy, about 2 GB for xarray and about 3 GB for matplotlib, with shared base layers.
+- Decision: sympy (75), pytest (19), pylint (10), requests (8): 112 instances, all pure-Python with ~1 GB images. Django (231) is left out so it does not dominate; xarray and matplotlib are left out for image size; seaborn (2) and flask (1) are too small to stratify.
+- Consequences: findings generalise only to these four repos. Images are pulled one repo at a time and pruned afterwards.
+
+## D-009 Verifier-visible records are separate from gold records
+- Decision: `assay.data.models.Instance` holds only what the verifier may see (id, repo, base commit, version, issue text). The gold patch, test patch, FAIL_TO_PASS/PASS_TO_PASS, image and eval script live in `Gold`. `hints_text` is dropped: it is not issue text, and it can contain discussion of the fix.
+- Consequences: a verifier stage that takes only `Instance` and `Candidate` cannot reach gold data by accident (hard rule 1).
+
+## D-010 pyarrow for parquet
+- Decision: added `pyarrow` (Apache-2.0) to read the HF parquet file. The `datasets` library would pull in far more dependencies for the same job.
+
+## D-011 The split is frozen; why its run says "-dirty"
+- The split was created on 2026-12-06 by run `runs/20261206T135229Z-9459e9`: dev 57, test 55, no overlap. From now on `data/splits/*.txt` are never regenerated (rule 3).
+- The run's `git_sha` reads `96cc4d4…-dirty`. The only uncommitted files were the run's own `config.yaml`, because `new_run` wrote it before reading the git state (an M0 bug). The code was clean at `96cc4d4`.
+- Fixed: `new_run` now reads the git state before writing anything (`tests/test_runs.py::test_git_sha_is_read_before_the_run_writes_files`). The run itself is left unchanged, because runs are immutable.
+
+## D-012 Candidate pool: S3-hosted entries; official outcome from results.json or per_instance_details.json
+- Only entries whose logs are in S3 are used. Some have no `results/results.json` but do have `per_instance_details.json`, with a `resolved` flag per instance; that file is used instead. Entries with neither are skipped. One entry spells its metadata file `metadata.yml`. The pilot run's `summary.json` records the counts.
+- All downloads are cached in `data/raw/experiments/`. A 404 is cached as a `.404` marker, because the sources are pinned.
+- Candidates are the `patch.diff` files the harness applied. Duplicates are merged after dropping `index` lines and trailing whitespace; the representative is the alphabetically first entry, and its patch is used byte for byte.
+- Sampling is per instance, seeded by `"{seed}:{instance_id}"`, so it does not depend on instance order.
+
+## D-013 Running gold and candidate patches
+- Container: the official prebuilt image (`Gold.image`) with `--network none`, memory, CPU and pid limits, and `--rm`. The script is sent as bytes on stdin; Windows text mode would turn `\n` into `\r\n`. `exec 2>&1` merges stderr into stdout, because the test-output markers appear only in the `set -x` trace on stderr.
+- The patch is applied with the harness's three fallbacks (`git apply`, `git apply --reject`, `patch --fuzz=5`). If all fail, the log says `ASSAY_APPLY_FAILED`.
+- With no network, `python -m pip install ...` becomes `pip install --no-index --no-build-isolation --no-deps ...`. Dev instances use only `-e .` or `.`. The gold sanity check (gold must pass the official F2P and P2P tests in our container) catches any breakage this causes.
+- Each container result is cached in `.cache/sandbox/<sha256>.json`, keyed on image, timeout and script; the script ends with `# assay rep N`, so repeated runs get distinct keys. A stopped run resumes from the cache.
+
+## D-014 Log parsing
+- The parsers copy swebench 5.0.2's `log_parsers/python.py`: `parse_log_pytest` for pytest, and the `_options` variant for requests and pylint. Sympy is the exception: its test names are qualified by file (`path.py::test_x`), because E spans several files and bare names collide. The official check strips the file part again and keeps only the official files.
+- Older leaderboard logs have no start/end markers, so a log without markers is parsed whole.
+- Check: an ad hoc pre-pilot check showed the parsers reproduce `resolved` on official dev logs. It is not a committed run, so no figure is given here. The pilot's `official_agree` column measures agreement on our own runs.
+
+## D-015 The final test-split run is in M7, not M6
+- Context: `CLAUDE.md` hard rule 3 said the final test run happens in M6; `docs/ROADMAP.md` puts it in M7 ("calibration, ablations, single final run on test split"), with router thresholds frozen in M6. The original pre-registration skeleton also said M7.
+- Decision: M7. Running the test split before calibration and ablations are fixed would invite tuning after looking at it. `CLAUDE.md`, `PREREGISTRATION.md` and the roadmap now agree.
+- The human delegated decisions like this on 2026-12-06 ("full control ... dont wait for my approval").
+
+## D-016 Extended pytest runs continue past collection errors; requests and httpbin
+- Pilot attempt 1 (aborted, no outputs kept) showed `pytest` stopping its whole session when one file in E could not be imported (for pytest-6202, `testing/test_junitxml.py` needs `xmlschema`, which the image lacks). A first fix (`--continue-on-collection-errors`) let the session run, but many tests then failed under gold (no count kept) because the many test files interfered with each other in one session. Final fix: the extended script runs **each file in E in its own process** (`for f in $E_FILES; do <official command> "$f"; done`), as the harness runs its own few files. An unimportable file then affects only itself; its tests count as missing under the label rule, so a candidate that breaks an import is still caught. Official-mode scripts are unchanged. (Smoke-tested on pytest-6202: gold then passed all official tests. The pilot run is the recorded check.)
+- Old requests versions (e.g. psf__requests-1724, -1766) call the live httpbin.org. With no network (rule 5), their gold runs fail official tests, and the pre-registered rule excludes them as broken environments. A possible upgrade, deferred to M2: a local httpbin container on an `--internal` Docker network (no internet).
+
+## D-017 Container timeouts: kill the container before collecting output
+- Pilot attempt 3 hung far past its timeout on one pytest-7324 candidate whose tests loop forever at 100% CPU. The 900 s timeout never took effect: on Windows, `subprocess.run(timeout=...)` kills the docker client and then waits for the output pipes, which stay open while the container runs. The `docker kill` meant to follow never ran.
+- Fix: `DockerSandbox.run` uses `Popen` directly. On timeout it kills the container by name first, then collects the partial output (with a 120 s cap). Checked by hand against real Docker (ad hoc, not a committed run): a long sleep with a short timeout returned just after the timeout, with partial output and no leftover container. `tests/test_sandbox.py` pins the kill-then-collect order.
+
+## D-018 Runs that never started are infrastructure errors, never labels
+- During pilot attempt 4, one sympy-12481 container stayed in Docker's "Created" state and never started; even `docker rm -f` hung, and Docker Desktop had to be restarted. Under the label rule, a run with no output reads as "every test missing", which would have labelled a candidate **wrong** because of the infrastructure.
+- Rule: a run counts only if its log contains the test-output start marker or `ASSAY_APPLY_FAILED`. Otherwise the pair gets status `infra_error` and no label (for gold, every candidate of the instance does). Such runs are not cached, so rerunning the pilot retries them. Precedence for candidates: `apply_failed`, then `infra_error`, then `timeout`, then labelled.
+- The existing cache was checked by hand: every entry had executed.
+
+## D-019 Pre-registration review and M1 close-out under delegation
+- `prompts/M1.md` asks the human to review the pre-registration. On 2026-12-06 the human handed over full control ("full control ... dont wait for my approval", "complete whole end to end"). So an independent read-only `reviewer` subagent reviewed M1 instead, and the human's own review remains open (flagged in `docs/STATUS.md`); a later human review appends to the deviations log.
+- Blocking points from the review, all fixed before the pre-registration was marked FINAL and before any verifier output exists:
+  - Each hypothesis now says which split decides it (all on the single M7 test run). Supported / refuted / inconclusive have concrete rules, and the three primary CIs are Bonferroni-adjusted.
+  - Free choices are pinned: the PR-AUC estimator (average precision), the combiner (logistic regression, instance-grouped CV on dev), the B1 output format, and both verdict thresholds.
+  - The exclusions in the code (`timeout`, `apply_failed`, the full `resolved` rule for `gold_broken`) are now written in the pre-registration, plus a sensitivity analysis that counts `timeout` as wrong.
+  - A run counts as evidence only if it reaches the end marker with no SIGKILL-ed test process (an OOM kill could otherwise produce a false label 1).
+  - Figures without a committed run were removed from D-016 to D-018.
+- Also fixed: the sympy parser records skips and xfails; dev ids go through `split.dev_ids()`, and the leakage test also flags the splits folder; images are pulled only on a real run.
+- Check: the pilot rerun under the new rules (`runs/20261207T024156Z-a13551`, commit `aa0b498`) gives a byte-identical label table.
+- Deferred to M2: `--cap-drop=ALL` and `no-new-privileges` in the sandbox (needs real-container checks, since the cache key does not include run flags); putting resource limits into the cache key; a local httpbin for requests (D-016).
+- Not done: a base-commit run to separate candidate regressions from tests the gold patch fixed incidentally. The four pilot label-1 pairs were checked by hand against their patches and failing tests: in sympy-22456 all three candidates make `String.args` hold a raw `str`, which raises in `sympy/codegen/tests/test_cnodes.py::test_sizeof`; in pytest-7324 one candidate makes `-k None` select every test. The label rule (G_pass = passes under gold) is unchanged.
