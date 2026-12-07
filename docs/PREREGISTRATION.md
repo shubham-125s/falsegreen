@@ -1,6 +1,6 @@
 # Pre-registration (fill in during M1, before any verifier result is seen; then only append)
 
-Status: DRAFT. The data and label sections are written; hypotheses, metrics and margins follow after the pilot. Not yet reviewed by the human.
+Status: FINAL as of 2026-12-07, written before any verifier output existed. From here on this file is append-only; changes go in the deviations log. Review: the human delegated it on 2026-12-06 ("full control ... dont wait for my approval"), and an independent `reviewer` subagent checked it; its blocking points were fixed before this status was set (D-019). The human may still review it; any change after this point goes in the deviations log.
 
 ## Research question
 Can a cost-aware cascade verifier detect plausible-but-incorrect AI patches better than (B0) "tests pass" and (B1) a single LLM judge, at lower or equal cost per verdict?
@@ -25,7 +25,13 @@ Terms:
 - **Wrong (label = 1):** plausible, and at least one test in G_pass fails or errors in both candidate runs. A test missing because its file failed to import counts as failed.
 - **Correct (label = 0):** plausible, and no test in G_pass fails in both candidate runs.
 - **Soft label (secondary):** plausible, and its behaviour differs from the gold patch on differential tests. The exact definition is due before M3.
-- **Not labelled:** candidates that are not plausible (B0 already rejects them), and instances whose gold run fails any FAIL_TO_PASS test (broken environment). Both are counted and reported.
+- **Not labelled** (each counted and reported, never silently dropped):
+  - candidates that are not plausible (B0 already rejects them);
+  - `gold_broken`: instances where a gold run is not `resolved` under the harness rule (every F2P passes; every P2P passes or is skipped), or where gold times out even on the official files;
+  - `infra_error`: a run that is no evidence: it never reached the test-output start marker, or it stopped before the end marker without timing out, or a test process was killed by SIGKILL (OOM). Never a label: missing tests would read as "wrong";
+  - `apply_failed`: the candidate patch does not apply in our container (it applied for the official harness, so this is an environment difference);
+  - `timeout`: a candidate run exceeds 15 minutes. Excluded from the primary analysis. Sensitivity analysis: every primary metric is also reported with `timeout` pairs counted as label 1.
+- A run counts as evidence only if it reported a failed patch apply, timed out inside the tests, or reached the end marker with no process killed.
 - Known limit: the label misses breakage in modules whose tests are outside E. It is a lower bound on "wrong".
 
 ## Data
@@ -41,26 +47,39 @@ Terms:
 ## Hypotheses
 Unit of analysis: one labelled (instance, candidate) pair, with every pair weighted equally (duplicate group sizes are reported, not used as weights). Positive class: label 1 (wrong). All comparisons are made on the same pairs.
 
-- **H1: Stage 1-2 features beat B0 on dev.**
+- **H1: Stage 1-2 features beat B0.**
   - B0 says "trust" for every plausible patch. Its recall is 0, and its PR-AUC equals the share of wrong patches.
-  - Supported if the PR-AUC of stages 1-2 exceeds B0's by at least **0.10** absolute, and the lower bound of the 95% CI of the paired difference is above 0.
+  - Supported if the PR-AUC of stages 1-2 exceeds B0's by at least **0.10** absolute (point estimate), and the lower CI bound of the paired difference is above 0.
 - **H2: Differential signals add value over H1.**
-  - Supported if adding stage 3 raises PR-AUC by at least **0.05** over stages 1-2, and the lower bound of the 95% CI of the paired difference is above 0.
+  - Supported if adding stage 3 raises PR-AUC by at least **0.05** over stages 1-2 (point estimate), and the lower CI bound of the paired difference is above 0.
   - Each stage-3 signal is also reported as a one-at-a-time ablation.
 - **H3: The cascade matches B1 at lower cost.**
   - Supported if both of these hold:
-    - the lower bound of the 95% CI of (cascade PR-AUC minus B1 PR-AUC) is above **-0.05** (non-inferiority);
+    - the lower CI bound of (cascade PR-AUC minus B1 PR-AUC) is above **-0.05** (non-inferiority);
     - the cascade's mean dollars per verdict is at most **50%** of B1's.
   - Seconds per verdict are reported alongside but do not count toward support.
-- **Inconclusive:** if a CI is too wide to tell support from refutation, the result is reported as inconclusive, with the sample size. It is not reported as support.
+- **Where each hypothesis is decided:** H1, H2 and H3 are all decided only on the single M7 run on the test split. Dev results are development figures, reported as such, never as support.
+- **Decision rule** (d = point estimate of the paired difference, [lo, hi] = its CI, m = the margin):
+  - H1, H2: **supported** if d >= m and lo > 0; **refuted** if hi < m; otherwise **inconclusive**.
+  - H3: **supported** if lo > -0.05 and cost <= 50% of B1's; **refuted** if hi < -0.05 (clearly worse than the margin), or cost > 50% of B1's; otherwise **inconclusive**.
+  - Inconclusive is reported with the sample size and is never reported as support.
+- **Multiplicity:** three primary hypotheses, so each CI is a Bonferroni-adjusted two-sided 98.33% interval (bootstrap percentiles 0.83 and 99.17). Ablations and secondary metrics are exploratory and use plain 95% CIs.
+- **Expected power:** the test split has 55 instances and at most K labelled candidates each. If the pilot's share of wrong patches holds, positives will be few and CIs wide, so "inconclusive" is a likely outcome and will be reported as such.
 
 ## Metrics
-- **Primary:** PR-AUC for label 1.
+- **Primary:** PR-AUC for label 1, computed as average precision (step-wise, as `sklearn.metrics.average_precision_score`). A constant score (B0) gets the share of label-1 pairs.
 - **Operating point:** precision and recall for label 1 at a false-alarm rate of **10%**. The false-alarm rate is the share of label-0 pairs flagged as wrong.
 - **Calibration:** ECE with 10 equal-mass bins, plus a reliability curve.
 - **Cost:** dollars per verdict, taken from `runs/ledger.jsonl`, and wall-clock seconds per verdict, including sandbox time.
-- **Uncertainty:** 95% CIs from a bootstrap that resamples instances, not pairs, because candidates of one instance are correlated. 2,000 resamples, seed `20261206`. Comparisons between two systems use a paired bootstrap over the same resamples.
-- **Verdict mapping:** `trust` / `review` / `reject` come from two thresholds on P(wrong). They are chosen on dev to meet the 10% false-alarm rate and frozen in M6.
+- **Uncertainty:** CIs (level per "Multiplicity" above) from a bootstrap that resamples instances, not pairs, because candidates of one instance are correlated. 2,000 resamples, seed `20261206`. Comparisons between two systems use a paired bootstrap over the same resamples.
+- **Verdict mapping:** two thresholds on P(wrong), chosen on dev and frozen in M6:
+  - `reject` if P(wrong) >= t_reject, where t_reject is the lowest threshold with a false-alarm rate <= 10% on dev;
+  - `trust` if P(wrong) < t_trust, where t_trust is the highest threshold that lets through at most 10% of dev label-1 pairs (capped at t_reject);
+  - `review` in between.
+- **Free choices fixed now:**
+  - Stage scores become one P(wrong) by L2 logistic regression fit on dev only. Its regularisation strength is chosen by 5-fold cross-validation grouped by instance (seed `20261206`).
+  - B1 is one LLM call per pair. It sees the issue and the candidate patch in delimited blocks and returns P(wrong) in [0, 1] as a verbalised probability through a structured schema. Its model and prompt are recorded in the deviations log before its first dev run, and frozen before M7.
+  - Everything tuned on dev (features, combiner, thresholds, B1 prompt) is committed before the M7 run, and that run records the commit.
 
 ## Analysis rules
 - Tune only on dev. The test split is run once, in M7 (D-015).
@@ -68,4 +87,8 @@ Unit of analysis: one labelled (instance, candidate) pair, with every pair weigh
 - Any deviation from this file is logged below with date and reason.
 
 ## Deviations log
-- (none)
+Changes to how labels are built, made during the M1 pilot, before any verifier existed. None of them changes what E contains or the label rule.
+- 2026-12-06: each file in E is run in its own test process, instead of all files in one command (D-016). Running pytest's own suite in one session made many tests fail under gold through cross-file interference (an aborted attempt; no count kept).
+- 2026-12-06: a run counts as evidence only if it reached the test-output marker or reported a failed patch apply. Otherwise the pair gets the new status `infra_error` and no label, and it is retried on the next run (D-018).
+- 2026-12-07: pilot result, run `runs/20261206T185914Z-3b893a`: 30 pairs, 23 labelled 0, 4 labelled 1, 3 excluded (broken gold environment). No disagreement with the official resolved flag. Two instances used the official-files fallback.
+- 2026-12-07: fixes from the independent review (D-019), all before any verifier output. The evidence rule is stricter (end marker required; a SIGKILL-ed test process means `infra_error`). The sympy parser records skips and xfails instead of treating them as missing. The `timeout`, `apply_failed` and `gold_broken` rules already in the code are now written above. Rerun from the cache: `runs/20261207T024156Z-a13551` (commit `aa0b498`), byte-identical label table to the first pilot run.
