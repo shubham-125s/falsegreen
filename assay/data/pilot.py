@@ -10,6 +10,7 @@ import csv
 import hashlib
 import json
 import random
+import re
 import shutil
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
@@ -21,6 +22,7 @@ from pydantic import BaseModel
 from assay.data import labels as lab
 from assay.data import leaderboard as lb
 from assay.data.models import Candidate, Gold, Instance
+from assay.data.split import dev_ids
 from assay.data.swebench import load_gold, load_instances
 from assay.runs import new_run, write_summary
 from assay.sandbox.docker import DockerSandbox, RunResult, Sandbox, with_patch
@@ -39,13 +41,22 @@ class Row(BaseModel):
     seconds: float
 
 
-def executed(r: RunResult) -> bool:
-    """The container ran our script: it reached the tests or reported a failed patch apply.
+# bash's report of a child killed by SIGKILL (the OOM killer): its tests are missing, not failed
+KILLED = re.compile(r"line \d+: +\d+ Killed")
 
-    Anything else (a container that never started, an engine error) is no evidence about the
-    patch and must never become a label: "all tests missing" would read as "wrong".
+
+def executed(r: RunResult) -> bool:
+    """The run is evidence: it reported a failed patch apply, timed out in the tests, or ran
+    the tests to the end marker with no process killed on the way.
+
+    Anything else (a container that never started or died, an OOM kill) is no evidence about
+    the patch and must never become a label: "tests missing" would read as "wrong".
     """
-    return lab.START in r.log or "ASSAY_APPLY_FAILED" in r.log
+    if "ASSAY_APPLY_FAILED" in r.log:
+        return True
+    if lab.START not in r.log:
+        return False
+    return r.timed_out or (lab.END in r.log and not KILLED.search(r.log))
 
 
 class CachedSandbox:
@@ -158,7 +169,7 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     insts = {i.instance_id: i for i in load_instances(dataset)}
     golds = load_gold(dataset)
     cache = Path("data/raw/experiments")
-    dev = Path("data/splits/dev_ids.txt").read_text("utf-8").split()
+    dev = dev_ids()
     pool = lb.plausible(cache, dev)
     by_repo: dict[str, list[str]] = defaultdict(list)
     for iid in dev:
@@ -179,9 +190,8 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
             f"[{n}/{len(ids)}] {iid}: {len(pool[iid])} plausible, {len(groups)} distinct",
             flush=True,
         )
-        docker.pull(golds[iid].image)
         rows += label_instance(insts[iid], golds[iid], chosen, sb, cfg["reps"], cfg["timeout_s"])
-        docker.remove(golds[iid].image)  # disk: one instance image at a time
+        docker.remove(golds[iid].image)  # disk: one instance image at a time (no-op if unused)
 
     out = run_dir / "outputs" / "pilot_labels.csv"
     with out.open("w", newline="", encoding="utf-8") as f:

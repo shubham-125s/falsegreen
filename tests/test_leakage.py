@@ -21,11 +21,13 @@ def _code_files() -> list[Path]:
 
 
 def test_only_final_eval_touches_the_test_split() -> None:
-    needle = "test" + "_ids"  # split so this file does not match itself
+    # also the split folder: a glob, f-string or config value would dodge the first needle
+    needles = ("test" + "_ids", "split" + "s")  # split so this file does not match itself
     offenders = [
         str(p)
         for p in _code_files()
-        if p not in ALLOWED and needle in (ROOT / p).read_text("utf-8", errors="ignore")
+        if p not in ALLOWED
+        and any(n in (ROOT / p).read_text("utf-8", errors="ignore") for n in needles)
     ]
     assert offenders == []
 

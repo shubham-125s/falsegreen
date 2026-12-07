@@ -53,7 +53,8 @@ def _sandbox(fake: FakeDocker, **kw: Any) -> DockerSandbox:
 def test_run_is_isolated_and_sends_bytes() -> None:
     fake = FakeDocker()
     res = _sandbox(fake, memory="3g", cpus="2").run("img", "echo hi\n", timeout_s=60)
-    cmd = fake.cmds[0]
+    assert fake.cmds[0] == ["docker", "image", "inspect", "img"]  # pulled only if missing
+    cmd = fake.cmds[1]
     assert cmd[:2] == ["docker", "run"]
     assert cmd[cmd.index("--network") : cmd.index("--network") + 2] == ["--network", "none"]
     assert "--memory=3g" in cmd and "--cpus=2" in cmd and "--rm" in cmd
@@ -68,9 +69,9 @@ def test_timeout_kills_the_container_before_collecting_output() -> None:
     fake = FakeDocker(hang=True)
     res = _sandbox(fake).run("img", "sleep 999\n", timeout_s=1)
     assert res.timed_out and res.log == "partial\n"
-    assert fake.events == ["communicate", "kill", "communicate"]
-    name = fake.cmds[0][fake.cmds[0].index("--name") + 1]
-    assert fake.cmds[1] == ["docker", "kill", name]
+    assert fake.events == ["image", "communicate", "kill", "communicate"]
+    name = fake.cmds[1][fake.cmds[1].index("--name") + 1]
+    assert fake.cmds[2] == ["docker", "kill", name]
 
 
 def test_with_patch_applies_with_harness_fallbacks_before_the_script() -> None:

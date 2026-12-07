@@ -110,7 +110,15 @@ def _sympy(block: list[str]) -> dict[str, str]:
             out[f"{m.group(1)}::{m.group(2)}"] = "FAILED"
         elif line.startswith("test_"):
             name, _, mark = line.rpartition(" ")
-            status = {"ok": "PASSED", "F": "FAILED", "E": "ERROR"}.get(mark)
+            # s/f/X = skipped/xfail/xpass: not failures (the harness maps only ok/F/E)
+            status = {
+                "ok": "PASSED",
+                "F": "FAILED",
+                "E": "ERROR",
+                "s": "SKIPPED",
+                "f": "XFAIL",
+                "X": "PASSED",
+            }.get(mark)
             if status:
                 out[f"{current}::{name.split()[0]}"] = status
     return out

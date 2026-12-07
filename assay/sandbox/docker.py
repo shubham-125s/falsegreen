@@ -73,6 +73,7 @@ class DockerSandbox:
         self._cli("image", "rm", "-f", image)
 
     def run(self, image: str, script: str, timeout_s: int) -> RunResult:
+        self.pull(image)  # only on a real run: a cached rerun needs no image at all
         name = f"assay-{secrets.token_hex(6)}"
         cmd = [
             "run",

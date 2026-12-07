@@ -136,3 +136,12 @@ def test_dedupe_merges_cosmetic_differences_and_samples_deterministically() -> N
     assert groups[0][0].patch == cands[1].patch  # the representative's patch, byte for byte
     assert lab.sample(groups, k=1, seed=5) == lab.sample(groups, k=1, seed=5)
     assert len(lab.sample(groups, k=5, seed=5)) == 2
+
+
+def test_sympy_parser_keeps_skips_and_xfails_apart_from_failures() -> None:
+    log = "sympy/a/tests/test_x.py[3] \ntest_s s\ntest_f f\ntest_X X\n"
+    assert lab.parse_log("sympy/sympy", log) == {
+        "sympy/a/tests/test_x.py::test_s": "SKIPPED",
+        "sympy/a/tests/test_x.py::test_f": "XFAIL",
+        "sympy/a/tests/test_x.py::test_X": "PASSED",
+    }

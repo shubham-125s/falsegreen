@@ -116,3 +116,31 @@ def test_pick_is_stratified_and_seeded() -> None:
     got = pick(by_repo, 10, seed=1)
     assert len(got) == 10 and got == pick(by_repo, 10, seed=1)
     assert [sum(x.startswith(r) for x in got) for r in "abcd"] == [6, 2, 1, 1]
+
+
+def test_run_cut_short_is_no_evidence() -> None:
+    # an OOM kill inside the container leaves tests missing; missing must not read as "wrong"
+    class Cut(FakeSandbox):
+        def run(self, image: str, script: str, timeout_s: int) -> RunResult:
+            res = super().run(image, script, timeout_s)
+            if "CAND_OOM" in script:
+                killed = "bash: line 12:   345 Killed                  pytest -rA t/test_a.py\n"
+                return res.model_copy(update={"log": killed + res.log})
+            if "CAND_DIED" in script:  # container gone before the end marker
+                return res.model_copy(update={"log": res.log.split("PASSED")[0]})
+            return res
+
+    cands = [_cand("e1", "CAND_OOM"), _cand("e2", "CAND_DIED")]
+    rows = label_instance(INST, GOLD, cands, Cut(), reps=2, timeout_s=10)
+    assert [(r.status, r.label) for r in rows] == [("infra_error", None)] * 2
+
+
+def test_gold_timeout_on_e_falls_back_to_the_official_files() -> None:
+    class SlowE(FakeSandbox):
+        def run(self, image: str, script: str, timeout_s: int) -> RunResult:
+            res = super().run(image, script, timeout_s)
+            slow = "GOLDFIX" in script and "$E_FILES" in script
+            return res.model_copy(update={"timed_out": slow}) if slow else res
+
+    rows = label_instance(INST, GOLD, [_cand("e1", "CAND_OK")], SlowE(), reps=2, timeout_s=10)
+    assert [(r.e_mode, r.status, r.label) for r in rows] == [("official", "labelled", 0)]

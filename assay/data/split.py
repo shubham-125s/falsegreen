@@ -41,6 +41,11 @@ def split_ids(
     return sorted(dev), sorted(test)
 
 
+def dev_ids(root: Path = Path("data/splits")) -> list[str]:
+    """The dev ids: the only split file any code outside assay/eval/final.py may read."""
+    return (root / "dev_ids.txt").read_text("utf-8").split()
+
+
 def main(config_path: Path = Path("config/split.yaml"), out: Path = Path("data/splits")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     by_repo = select(load_instances(Path(cfg["dataset"])), cfg["repos"])

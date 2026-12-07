@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from assay.data.models import Instance
-from assay.data.split import select, split_ids
+from assay.data.split import dev_ids, select, split_ids
 
 
 def _inst(iid: str, repo: str) -> Instance:
@@ -22,3 +24,8 @@ def test_split_is_stratified_disjoint_and_deterministic() -> None:
     assert sum(i.startswith("b-") for i in test) == 2
     assert (dev, test) == split_ids(by_repo, test_frac=0.5, seed=7)
     assert test != split_ids(by_repo, test_frac=0.5, seed=8)[1]
+
+
+def test_dev_ids_reads_only_the_dev_file(tmp_path: Path) -> None:
+    (tmp_path / "dev_ids.txt").write_text("a-1\nb-2\n", "utf-8")
+    assert dev_ids(tmp_path) == ["a-1", "b-2"]
