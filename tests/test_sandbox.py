@@ -58,6 +58,7 @@ def test_run_is_isolated_and_sends_bytes() -> None:
     assert cmd[:2] == ["docker", "run"]
     assert cmd[cmd.index("--network") : cmd.index("--network") + 2] == ["--network", "none"]
     assert "--memory=3g" in cmd and "--cpus=2" in cmd and "--rm" in cmd
+    assert "--cap-drop=ALL" in cmd and "--security-opt=no-new-privileges" in cmd
     assert fake.stdin == b"echo hi\n"  # bytes: no \r\n translation on Windows
     assert fake.popen_kw["stderr"] == subprocess.STDOUT
     assert (res.log, res.exit_code, res.timed_out) == ("out\n", 0, False)
@@ -82,3 +83,9 @@ def test_with_patch_applies_with_harness_fallbacks_before_the_script() -> None:
     assert "ASSAY_APPLY_FAILED" in s
     assert "+y\n" in s  # a missing final newline is added so the heredoc closes
     assert s.endswith("EVAL\n")
+
+
+def test_fingerprint_changes_with_any_run_setting() -> None:
+    a = _sandbox(FakeDocker(), memory="2g").fingerprint
+    assert a == _sandbox(FakeDocker(), memory="2g").fingerprint
+    assert a != _sandbox(FakeDocker(), memory="3g").fingerprint

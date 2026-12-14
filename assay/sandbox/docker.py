@@ -1,4 +1,10 @@
-"""Run a bash script in a throwaway container: no network, memory/CPU/pid limits (hard rule 5)."""
+"""Run a bash script in a throwaway container (hard rule 5).
+
+Each run starts a fresh container from the image (`--rm`), so the patch always lands on a fresh
+copy of the repo. Isolation: no network, memory/CPU/pid limits, all Linux capabilities dropped,
+no privilege gain. The SWE-bench images own /testbed and their Python env as root, so the run
+stays root inside the container, but without capabilities (D-020).
+"""
 
 from __future__ import annotations
 
@@ -10,6 +16,8 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from pydantic import BaseModel
+
+HARNESS_VERSION = "assay-sandbox-2"  # bump when how a run executes changes
 
 Proc = Callable[..., subprocess.CompletedProcess[bytes]]
 Popen = Callable[..., Any]
@@ -58,7 +66,29 @@ class DockerSandbox:
         pids: int = 1024,
     ) -> None:
         self.proc, self.popen, self.docker = proc, popen, docker
-        self.limits = [f"--memory={memory}", f"--cpus={cpus}", f"--pids-limit={pids}"]
+        self.flags = [
+            "--network",
+            "none",
+            f"--memory={memory}",
+            f"--cpus={cpus}",
+            f"--pids-limit={pids}",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+        ]
+
+    @property
+    def fingerprint(self) -> str:
+        """Everything about a run that is not in (image, script, timeout): part of the cache key."""
+        return f"{HARNESS_VERSION} " + " ".join(self.flags)
+
+    def capacity(self) -> tuple[int, int]:
+        """(CPUs, memory bytes) of the Docker engine."""
+        out = _text(self._cli("info", "--format", "{{.NCPU}} {{.MemTotal}}").stdout).split()
+        return int(out[0]), int(out[1])
+
+    def image_size(self, image: str) -> int:
+        res = self._cli("image", "inspect", "--format", "{{.Size}}", image)
+        return int(_text(res.stdout).strip() or 0) if res.returncode == 0 else 0
 
     def _cli(self, *args: str, **kw: Any) -> subprocess.CompletedProcess[bytes]:
         return self.proc([self.docker, *args], capture_output=True, check=False, **kw)
@@ -81,9 +111,7 @@ class DockerSandbox:
             "-i",
             "--name",
             name,
-            "--network",
-            "none",
-            *self.limits,
+            *self.flags,
             image,
             "bash",
             "-s",

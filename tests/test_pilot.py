@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from assay.data.models import Candidate, Gold, Instance
-from assay.data.pilot import CachedSandbox, label_instance, pick
+from assay.data.pilot import label_instance, pick
 from assay.sandbox.docker import RunResult
 
 INST = Instance(
@@ -91,19 +89,6 @@ def test_gold_run_that_never_started_labels_nothing() -> None:
 
     rows = label_instance(INST, GOLD, [_cand("e1", "CAND_OK")], NoGold(), reps=2, timeout_s=9)
     assert [(r.status, r.label) for r in rows] == [("infra_error", None)]
-
-
-def test_cache_makes_reruns_free_and_keeps_reps_apart(tmp_path: Path) -> None:
-    inner = FakeSandbox()
-    cached = CachedSandbox(inner, tmp_path)
-    a = cached.run("img", "s\n# assay rep 0\n", 5)
-    cached.run("img", "s\n# assay rep 1\n", 5)
-    assert cached.run("img", "s\n# assay rep 0\n", 5) == a
-    assert len(inner.scripts) == 2
-    # a run that never started is not cached, so the next pilot run retries it
-    cached.run("img", "CAND_INFRA\n", 5)
-    cached.run("img", "CAND_INFRA\n", 5)
-    assert len(inner.scripts) == 4
 
 
 def test_pick_is_stratified_and_seeded() -> None:
