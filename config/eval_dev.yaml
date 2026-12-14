@@ -1,0 +1,10 @@
+# M3: score a registered verifier on the dev labels (never the test split).
+# Metrics, bootstrap and levels as in docs/PREREGISTRATION.md (Metrics).
+labels: data/labels/dev.csv
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments   # leaderboard cache: candidate patches (no download here)
+seed: 20261206
+resamples: 2000
+max_false_alarm: 0.10
+ece_bins: 10
+wide_ci: 0.10       # flag intervals wider than the smallest pre-registered margin (H1)

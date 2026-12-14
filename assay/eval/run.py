@@ -1,0 +1,122 @@
+"""Run a registered verifier on the dev labels and write a report (M3).
+
+Usage: `uv run python -m assay.eval.run --verifier b0` (or `make eval VERIFIER=b0`).
+Writes runs/<id>/outputs/predictions.csv, outputs/labels.csv and runs/<id>/report/.
+
+Order matters for hard rule 1: every prediction is made from a `Pair` (instance and
+candidate patch) before any label is written next to it. Only `data/labels/dev.csv` is read,
+never the test split.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ConfigDict
+
+from assay.data import leaderboard as lb
+from assay.data.models import Candidate
+from assay.data.swebench import load_instances
+from assay.eval.report import write_report
+from assay.eval.verifiers import REGISTRY, Pair, Prediction, Verifier
+from assay.runs import new_run
+
+PairLoader = Callable[[str, str, str], Pair]  # (instance_id, repo, submitter) -> Pair
+
+
+class LabelRow(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    instance_id: str
+    repo: str
+    submitter: str
+    label: int
+
+
+def labelled_rows(labels_csv: Path) -> list[LabelRow]:
+    """Pairs with a label (status `labelled`), sorted by instance and submitter."""
+    with labels_csv.open(encoding="utf-8", newline="") as f:
+        rows = [
+            LabelRow(
+                instance_id=r["instance_id"],
+                repo=r["repo"],
+                submitter=r["submitter"],
+                label=int(r["label"]),
+            )
+            for r in csv.DictReader(f)
+            if r["status"] == "labelled"
+        ]
+    return sorted(rows, key=lambda r: (r.instance_id, r.submitter))
+
+
+def _write(path: Path, header: list[str], rows: Sequence[Sequence[object]]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(header)
+        w.writerows(rows)
+
+
+def run_eval(
+    cfg: dict[str, Any], verifier: Verifier, labels_csv: Path, load_pair: PairLoader, run_dir: Path
+) -> None:
+    rows = labelled_rows(labels_csv)
+    preds: list[Prediction] = [
+        verifier.predict(load_pair(r.instance_id, r.repo, r.submitter)) for r in rows
+    ]
+    out = run_dir / "outputs"
+    out.mkdir(parents=True, exist_ok=True)
+    _write(
+        out / "predictions.csv",
+        ["instance_id", "submitter", "p_wrong", "verdict", "dollars", "seconds"],
+        [[p.instance_id, p.submitter, repr(p.p_wrong), p.verdict, repr(p.dollars),
+          repr(p.seconds)] for p in preds],
+    )  # fmt: skip
+    _write(  # labels joined only now, after every prediction exists
+        out / "labels.csv",
+        ["instance_id", "repo", "submitter", "label"],
+        [[r.instance_id, r.repo, r.submitter, r.label] for r in rows],
+    )
+
+
+def dev_pair_loader(dataset: Path, experiments: Path) -> PairLoader:
+    """Instances from the pinned dataset, patches from the leaderboard cache (no download)."""
+    insts = {i.instance_id: i for i in load_instances(dataset)}
+
+    def offline(url: str) -> bytes:
+        raise RuntimeError(f"not in data/raw/experiments: {url} (run the M2 labelling first)")
+
+    patches: dict[tuple[str, str], Candidate] = {}
+
+    def load(instance_id: str, repo: str, submitter: str) -> Pair:
+        key = (instance_id, submitter)
+        if key not in patches:
+            got = lb.candidates(experiments, instance_id, [submitter], offline)
+            if len(got) != 1:
+                raise RuntimeError(f"no cached patch for {instance_id} by {submitter}")
+            patches[key] = got[0]
+        return Pair(instance=insts[instance_id], candidate=patches[key])
+
+    return load
+
+
+def main(argv: Sequence[str] | None = None) -> Path:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--verifier", required=True, choices=sorted(REGISTRY))
+    ap.add_argument("--config", default="config/eval_dev.yaml")
+    args = ap.parse_args(argv)
+    cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    cfg["verifier"] = args.verifier
+    run_dir = new_run(cfg, cfg["seed"])
+    loader = dev_pair_loader(Path(cfg["dataset"]), Path(cfg["experiments"]))
+    run_eval(cfg, REGISTRY[args.verifier](), Path(cfg["labels"]), loader, run_dir)
+    report = write_report(run_dir, cfg, args.verifier)
+    print(report)
+    return report
+
+
+if __name__ == "__main__":
+    main()

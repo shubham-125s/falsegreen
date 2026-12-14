@@ -1,8 +1,11 @@
 # Windows equivalent of the Makefile. Usage: .\make.ps1 <setup|lint|test|eval|report>
+#   .\make.ps1 eval [verifier]       (default b0; like make eval VERIFIER=b0)
+#   .\make.ps1 report runs\<id>      (like make report RUN=runs/<id>)
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('setup', 'lint', 'test', 'eval', 'report')]
-    [string]$Target
+    [string]$Target,
+    [string]$Arg = ''
 )
 
 function Invoke-Step {
@@ -21,5 +24,12 @@ switch ($Target) {
         Invoke-Step uv run mypy
     }
     'test' { Invoke-Step uv run pytest }
-    default { Write-Output "${Target}: not implemented" }
+    'eval' {
+        $verifier = if ($Arg) { $Arg } else { 'b0' }
+        Invoke-Step uv run python -m assay.eval.run --verifier $verifier
+    }
+    'report' {
+        if (-not $Arg) { Write-Output 'usage: .\make.ps1 report runs\<id>'; exit 2 }
+        Invoke-Step uv run python -m assay.eval.report $Arg
+    }
 }

@@ -33,6 +33,12 @@ def test_constant_score_gets_the_share_of_positives() -> None:
     assert m.roc_auc([1, 0, 0, 0], [0.0] * 4) == pytest.approx(0.5)
 
 
+def test_pr_curve_points() -> None:
+    pts = m.pr_curve([1, 0, 1, 0], [0.9, 0.8, 0.7, 0.1])
+    assert pts == [(0.5, 1.0), (0.5, 0.5), (1.0, pytest.approx(2 / 3)), (1.0, 0.5)]
+    assert m.pr_curve([1, 0, 0, 0], [0.0] * 4) == [(1.0, 0.25)]  # B0: one point
+
+
 def test_undefined_without_both_classes() -> None:
     assert math.isnan(m.average_precision([0, 0], [0.1, 0.2]))
     assert math.isnan(m.roc_auc([1, 1], [0.1, 0.2]))

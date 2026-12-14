@@ -12,5 +12,12 @@ lint:
 test:
 	uv run pytest
 
-eval report:
-	@echo "$@: not implemented"
+VERIFIER ?= b0
+
+# run a registered verifier on the dev labels and write runs/<id>/report/
+eval:
+	uv run python -m assay.eval.run --verifier $(VERIFIER)
+
+# rebuild the report of an existing run: make report RUN=runs/<id>
+report:
+	uv run python -m assay.eval.report $(RUN)

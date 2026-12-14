@@ -49,6 +49,15 @@ def average_precision(y: Sequence[int], s: Sequence[float]) -> float:
     return ap
 
 
+def pr_curve(y: Sequence[int], s: Sequence[float]) -> list[tuple[float, float]]:
+    """(recall, precision) at each distinct threshold, highest threshold first."""
+    _check(y, s)
+    pos = sum(y)
+    if pos == 0:
+        return []
+    return [(tp / pos, tp / (tp + fp)) for _, tp, fp in _thresholds(y, s)]
+
+
 def roc_auc(y: Sequence[int], s: Sequence[float]) -> float:
     """P(score of a random positive > a random negative), ties counted as one half."""
     _check(y, s)
