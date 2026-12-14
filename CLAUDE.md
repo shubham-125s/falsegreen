@@ -37,7 +37,7 @@ tests/
 Linux/macOS/CI: `make setup | lint | test | eval | report`
 Windows PowerShell: `.\make.ps1 setup | lint | test | eval | report` (same targets)
 - `setup`: install deps with uv, install pre-commit hooks. `lint`: ruff check, ruff format --check, mypy --strict. `test`: pytest.
-- `eval`, `report`: not implemented yet.
+- `eval`: score a verifier on dev labels (`VERIFIER=b0`, or `.\make.ps1 eval b0`), new run in `runs/`. `report`: rebuild a run's report (`RUN=runs/<id>`).
 
 ## Standards
 Python 3.12, `uv`, `ruff`, `mypy --strict`, `pytest`. Pydantic at every boundary. Deterministic seeds. Idempotent, cached, resumable jobs. Structured JSON logs with a run id. Dependency injection for the LLM and sandbox so tests use fakes (CI needs no network or GPU).

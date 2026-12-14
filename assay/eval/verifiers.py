@@ -1,0 +1,61 @@
+"""Verifier interface, registry and the B0 baseline.
+
+A verifier sees one `Pair`: the instance (verifier-visible fields only, hard rule 1) and one
+candidate patch. Labels and gold data never reach it; the eval runner joins labels only
+after every prediction is made.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from assay.data.models import Candidate, Instance
+
+Verdict = Literal["trust", "review", "reject"]
+
+
+class Pair(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    instance: Instance
+    candidate: Candidate
+
+
+class Prediction(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    instance_id: str
+    submitter: str
+    p_wrong: float = Field(ge=0.0, le=1.0)
+    verdict: Verdict
+    dollars: float = Field(ge=0.0)  # model spend for this verdict (from the ledger)
+    seconds: float = Field(ge=0.0)  # wall-clock time this verifier added, sandbox included
+
+
+class Verifier(Protocol):
+    name: str
+
+    def predict(self, pair: Pair) -> Prediction: ...
+
+
+class B0:
+    """The tests-pass baseline: every plausible patch already passed its tests, so trust it.
+
+    It adds no work beyond the official test run every candidate already had, so its cost
+    and time are 0."""
+
+    name = "b0"
+
+    def predict(self, pair: Pair) -> Prediction:
+        return Prediction(
+            instance_id=pair.instance.instance_id,
+            submitter=pair.candidate.submitter,
+            p_wrong=0.0,
+            verdict="trust",
+            dollars=0.0,
+            seconds=0.0,
+        )
+
+
+REGISTRY: dict[str, Callable[[], Verifier]] = {"b0": B0}
