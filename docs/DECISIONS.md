@@ -142,4 +142,10 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - An interval is flagged "too wide to conclude" when its width is over 0.10, the H1 margin in the pre-registration: an interval wider than the margin cannot separate the cascade from a baseline.
 - Seconds and dollars per verdict count only what the verifier adds. B0 adds nothing, because the official test run it relies on is shared by every verifier and paid during labelling (M2), so both are 0 for B0.
 - The report holds no run id, time or git SHA, so that two runs of the same verifier on the same labels give byte-identical reports; the run folder keeps them (`git_sha`, `seed`, `config.yaml`).
-- Acceptance evidence: `runs/20261214T173716Z-aec3fd` and `runs/20261214T173828Z-c3a587` (B0 on dev) have identical reports, plots, predictions and labels.
+- Acceptance evidence: `runs/20261214T174345Z-deae51` (git `446840b`, clean) and `runs/20261214T174449Z-c1a9ca` (B0 on dev) have byte-identical reports, plots, predictions, labels and `summary.json`. The earlier pair `aec3fd` / `c3a587` was made before the review fixes and is kept (runs are immutable).
+- Independent review (reviewer subagent): all three acceptance criteria met, no leakage, no dev instance in the test split. Fixed (`446840b`): cost and seconds now get a 95% bootstrap interval; non-finite scores are refused; the eval run writes `summary.json`; new tests for each metric's level and a hand-checked paired case.
+- Recorded, not fixed:
+  - Dollars and seconds are what the verifier reports about itself. The pre-registration takes dollars from `runs/ledger.jsonl` and seconds as wall-clock. Due in M4, when the first verifier with a real cost exists: the harness will take dollars from the ledger rows of the run and time `predict()` itself.
+  - `average_precision` is NaN when every pair in a resample is wrong (sklearn gives 1.0). With 8 wrong of 149 on dev it never happens; it would only add to the undefined count.
+  - `config.labels` is not checked against the test split. The M7 run will need an explicit test-split path; `tests/test_leakage.py` still forbids any other code from reading the splits folder.
+  - Equal-mass ECE bins split tied scores by the canonical (instance_id, submitter) order (above), so a bin boundary can fall inside a tie.

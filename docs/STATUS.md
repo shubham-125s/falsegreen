@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M3, not started (M2 complete)
-**Last session:** 2026-12-14, M2 closed on branch `m2`, merged into `main`
+**Current milestone:** M4, not started (M3 complete)
+**Last session:** 2026-12-14, M3 closed on branch `m3`
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -18,12 +18,20 @@
   - A test inside the sandbox that tries an outbound connection fails: **met** (`tests/test_sandbox_docker.py`, part of `.\make.ps1 test`, passing on both machines).
   - Infrastructure failures separated from patch failures, excluded from labels, count reported: **met**. `data/labels/dev.csv` has 0 `infra_error` rows (`summary.json` lists only non-zero counts); `gold_broken` rows are excluded and counted.
 - Review: independent reviewer subagent (D-021). It confirmed the three criteria and found no leakage; it found a thread-safety bug in the cache (fixed, `998974a`) and a host dependence of `e_mode` through timeouts (recorded, check planned).
+- M3 baseline B0 and eval harness (D-023):
+  - `assay/eval/`: pre-registered metrics (PR-AUC as step-wise average precision, ROC-AUC, precision and recall at 10% false alarms, ECE with 10 equal-mass bins, cost per verdict), instance-level bootstrap (2000 resamples, seed 20261206, 98.33% for PR-AUC, 95% otherwise, paired differences), verifier interface with B0, eval runner and report (markdown, PR curve, reliability plot). Pure Python, no new dependencies.
+  - Commands: `make eval VERIFIER=b0` / `.\make.ps1 eval b0`; `make report RUN=runs/<id>` / `.\make.ps1 report runs/<id>`.
+  - B0 on dev: `runs/20261214T174345Z-deae51`, report in its `report/report.md`. Development numbers only, never support for H1-H3.
+- M3 acceptance:
+  - Metrics match hand-computed values on small fixtures: **met** (`tests/test_eval_metrics.py`, `tests/test_eval_bootstrap.py`).
+  - `make eval VERIFIER=b0` reproduces the same report twice: **met**. `runs/20261214T174345Z-deae51` and `runs/20261214T174449Z-c1a9ca`: report, plots, predictions, labels and `summary.json` byte-identical.
+  - The report states sample size and flags intervals too wide to conclude: **met** (B0's PR-AUC and ECE intervals are flagged).
+- M3 review: independent reviewer subagent; criteria met, no leakage. Fixes in `446840b`; deferred items in D-023.
 
 ## In progress
-- Nothing. M3 has not been started.
+- Nothing. M4 has not been started.
 
 ## Blocked / questions for the human
-- Optional: read `docs/PREREGISTRATION.md`. It is FINAL; any change goes in its deviations log, ideally before M3 produces verifier output.
 - Before M7: an uncached rerun of the gold extended runs of 8 sympy instances (the 7 in official mode plus sympy-13757) on one worker, to check whether `e_mode` depends on the machine (D-021). Needs Docker time, so it fits with the next EC2 session.
 - Before M4: where heavy runs go. The laptop allows 1 container at a time; EC2 ran 8 (D-021). M4, M5 and M7 are run-heavy.
 
@@ -37,10 +45,11 @@ EC2 compute for M2 was paid from the human's AWS credits, outside this budget; i
 - Timeouts depend on the machine: 7 dev instances fell back to the official test files after a gold timeout (`e_mode = official`), and the cache mixes results executed on three machines (D-021). A sensitivity check is not run.
 - Docker Desktop on WSL can hang under memory pressure (D-018); runs that never finish are `infra_error`, never labels, and are retried.
 - From the M2 review (D-021): the cache key uses the image tag, not its digest; `git_sha` marks a run `-dirty` for untracked outputs as well as code edits; no test covers the pilot turning a failed job into an `infra_error` row.
+- From the M3 review (D-023): dollars and seconds per verdict are self-reported by the verifier, not taken from the ledger and the wall clock as pre-registered (to fix in M4, before the first verifier with a real cost); the labels path is not checked against the test split; `make report` on a run made before `446840b` rewrites that run's report in the newer format.
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. `/start` (M3: baseline B0 "tests pass" plus the eval harness). It reads `data/labels/dev.csv` only; no containers or model calls are needed.
+1. `/start` (M4: verifier stages 1-2, static features plus full-suite run; must beat B0 on dev or write the negative result down). First decide where heavy runs go (see Blocked). First task inside M4: ledger dollars and wall-clock seconds in the eval harness (D-023).
 2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
 3. The laptop's cache (`runs/cache/`, 422 results) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
 
