@@ -147,6 +147,17 @@ def write_report(run_dir: Path, cfg: dict[str, Any], verifier: str) -> Path:
             f"{_flag(ci, wide)} |"
         )
 
+    cost_lines = []
+    for name, vals in (("Dollars per verdict", dollars), ("Seconds per verdict", seconds)):
+
+        def mean(idx: list[int], vals: list[float] = vals) -> float:
+            return m.per_verdict([vals[i] for i in idx])
+
+        ci = bs.interval(mean, draws, bs.SECONDARY, m.per_verdict(vals))
+        cost_lines.append(
+            f"| {name} | {_f(ci.point)} | [{_f(ci.lo)}, {_f(ci.hi)}] | {bs.SECONDARY:.2%} |"
+        )
+
     pos = sum(y)
     by_repo: Counter[str] = Counter(r["repo"] for r in rows)
     wrong_by_repo: Counter[str] = Counter(
@@ -198,9 +209,11 @@ def write_report(run_dir: Path, cfg: dict[str, Any], verifier: str) -> Path:
         "",
         "## Cost",
         "",
-        "| dollars per verdict | seconds per verdict |",
-        "|---|---|",
-        f"| {_f(m.per_verdict(dollars))} | {_f(m.per_verdict(seconds))} |",
+        "Seconds and dollars count only what the verifier adds to the shared official test run.",
+        "",
+        "| measure | value | interval | level |",
+        "|---|---|---|---|",
+        *cost_lines,
         "",
         "## Plots",
         "",

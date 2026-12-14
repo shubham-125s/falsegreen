@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import shutil
 from pathlib import Path
 
@@ -108,6 +109,37 @@ def test_report_states_the_sample_and_flags_wide_intervals(tmp_path: Path) -> No
     assert "Wrong patches let through (verdict trust): 2 of 2" in text
     assert "n/a (flags nothing)" in text  # B0 has no precision at 10% false alarms
     assert "| PR-AUC | 0.250 |" in text  # B0: the share of wrong pairs
+
+
+def test_each_metric_uses_its_preregistered_level(tmp_path: Path) -> None:
+    text = rp.write_report(make_run(tmp_path, "a"), CFG, "b0").read_text(encoding="utf-8")
+    rows = {ln.split(" | ")[0].lstrip("| "): ln for ln in text.splitlines() if ln.startswith("| ")}
+    assert "| 98.33% |" in rows["PR-AUC"]  # primary: Bonferroni over H1-H3
+    for name in (
+        "ROC-AUC",
+        "Precision at 10% false alarms",
+        "Recall at 10% false alarms",
+        "ECE (10 equal-mass bins)",
+    ):
+        assert "| 95.00% |" in rows[name], name
+
+
+def test_cost_per_verdict_has_a_bootstrap_interval(tmp_path: Path) -> None:
+    text = rp.write_report(make_run(tmp_path, "a"), CFG, "b0").read_text(encoding="utf-8")
+    assert "| Dollars per verdict | 0.000 | [0.000, 0.000] | 95.00% |" in text
+    assert "| Seconds per verdict | 0.000 | [0.000, 0.000] | 95.00% |" in text
+
+
+def test_eval_run_writes_a_summary(tmp_path: Path) -> None:
+    run = make_run(tmp_path, "a")
+    summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
+    assert summary == {
+        "verifier": "b0",
+        "instances": 4,
+        "pairs": 8,
+        "wrong": 2,
+        "verdicts": {"trust": 8, "review": 0, "reject": 0},
+    }
 
 
 def test_report_refuses_predictions_that_do_not_match_the_labels(tmp_path: Path) -> None:

@@ -20,6 +20,8 @@ def _check(y: Sequence[int], s: Sequence[float]) -> None:
         raise ValueError(f"{len(y)} labels but {len(s)} scores")
     if any(v not in (0, 1) for v in y):
         raise ValueError("labels must be 0 or 1")
+    if not all(math.isfinite(v) for v in s):
+        raise ValueError("scores must be finite")
 
 
 def _thresholds(y: Sequence[int], s: Sequence[float]) -> list[tuple[float, int, int]]:

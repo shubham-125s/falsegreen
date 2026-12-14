@@ -72,3 +72,16 @@ def test_paired_difference_of_a_system_with_itself_is_zero() -> None:
 
     ci = bs.paired(mean, mean, draws, 0.95, point=0.0)
     assert (ci.lo, ci.hi) == (0.0, 0.0)
+
+
+def test_paired_difference_is_taken_within_each_resample() -> None:
+    # Hand-checked: per-resample a - b is 1, 2, 1, 2, so the 50% interval is [1, 2].
+    # Unpaired resampling would mix a's and b's draws and give a different spread.
+    a_vals, b_vals = [1.0, 3.0, 5.0], [0.0, 0.0, 4.0]
+    draws = [[0, 0], [1, 2], [2, 2], [0, 1]]
+
+    def mean(vals: list[float]) -> bs.Stat:
+        return lambda idx: sum(vals[i] for i in idx) / len(idx)
+
+    ci = bs.paired(mean(a_vals), mean(b_vals), draws, 0.5, point=1.0)
+    assert (ci.lo, ci.hi, ci.undefined) == (1.0, 2.0, 0)

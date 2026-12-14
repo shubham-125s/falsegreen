@@ -134,3 +134,12 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - All 4 `psf/requests` dev instances are `gold_broken` in the primary run (gold fails the official tests without network; D-016). The pre-registered rule already excludes them and reports the count, so no deviation is needed.
 - Decision (with the human): no local httpbin. It would need a different network mode for these containers (a new harness fingerprint, so new cache keys, or special-case sandbox code), a pre-registration deviation made after seeing which instances fail, and it is not known to fix `requests-5414`. The gain is at most 4 dev instances.
 - Consequence: in practice the findings cover three repos (sympy, pytest, pylint); requests appears only in the exclusion count. Revisit in M7, for dev and test together and as a logged deviation, only if the final sample is too small to conclude.
+
+## D-023 M3 eval harness: implementation choices
+- No numerical dependencies. Metrics, bootstrap and plots are pure Python (`assay/eval/`), so results are exact, easy to check by hand, and need no new locked packages. Plots are hand-written deterministic SVG, so a report is byte-identical across reruns.
+- Percentiles are type 7 (linear interpolation, the numpy default). Resampling draws sorted instance names with `random.Random(seed)`. Equal-mass ECE bins split ties in the canonical (instance_id, submitter) order, so bins do not depend on input order.
+- A resample whose statistic is undefined (e.g. PR-AUC with no wrong patch drawn) is dropped from the percentile and its count is printed in the report. Precision at the false-alarm cap is reported as "n/a (flags nothing)" when no threshold flags anything, never as 0 or 1.
+- An interval is flagged "too wide to conclude" when its width is over 0.10, the H1 margin in the pre-registration: an interval wider than the margin cannot separate the cascade from a baseline.
+- Seconds and dollars per verdict count only what the verifier adds. B0 adds nothing, because the official test run it relies on is shared by every verifier and paid during labelling (M2), so both are 0 for B0.
+- The report holds no run id, time or git SHA, so that two runs of the same verifier on the same labels give byte-identical reports; the run folder keeps them (`git_sha`, `seed`, `config.yaml`).
+- Acceptance evidence: `runs/20261214T173716Z-aec3fd` and `runs/20261214T173828Z-c3a587` (B0 on dev) have identical reports, plots, predictions and labels.

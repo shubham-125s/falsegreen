@@ -105,3 +105,9 @@ def test_cost_and_time_per_verdict() -> None:
 def test_mismatched_lengths_are_rejected() -> None:
     with pytest.raises(ValueError):
         m.average_precision([1, 0], [0.5])
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_non_finite_scores_are_refused(bad: float) -> None:
+    with pytest.raises(ValueError, match="finite"):
+        m.average_precision([1, 0], [bad, 0.1])

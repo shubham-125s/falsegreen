@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ from assay.data.models import Candidate
 from assay.data.swebench import load_instances
 from assay.eval.report import write_report
 from assay.eval.verifiers import REGISTRY, Pair, Prediction, Verifier
-from assay.runs import new_run
+from assay.runs import new_run, write_summary
 
 PairLoader = Callable[[str, str, str], Pair]  # (instance_id, repo, submitter) -> Pair
 
@@ -80,6 +81,14 @@ def run_eval(
         ["instance_id", "repo", "submitter", "label"],
         [[r.instance_id, r.repo, r.submitter, r.label] for r in rows],
     )
+    verdicts = Counter(p.verdict for p in preds)
+    write_summary(run_dir, {
+        "verifier": verifier.name,
+        "instances": len({r.instance_id for r in rows}),
+        "pairs": len(rows),
+        "wrong": sum(r.label for r in rows),
+        "verdicts": {v: verdicts[v] for v in ("trust", "review", "reject")},
+    })  # fmt: skip
 
 
 def dev_pair_loader(dataset: Path, experiments: Path) -> PairLoader:
