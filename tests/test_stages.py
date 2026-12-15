@@ -177,3 +177,10 @@ def test_script_resets_tests_to_base_and_image_follows_from_the_id() -> None:
     assert image_for("pytest-dev__pytest-1") == (
         "swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-1:latest"
     )
+
+
+def test_results_of_pytest_sessions_inside_a_test_are_not_counted() -> None:
+    # pytest's own tests run small sessions whose output looks like real results
+    body = f"PASSED {A}::x\nPASSED test_inner.py::ok\nFAILED test_inner.py::bad\nERROR: usage"
+    run = parse_suite("pytest-dev/pytest", suite_log({A: (0, body)}))
+    assert run.tests[A] == {f"{A}::x": "PASSED"}

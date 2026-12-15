@@ -104,7 +104,9 @@ def parse_suite(repo: str, log: str) -> SuiteRun:
             if rc in LOST:
                 out.lost.add(path)
             else:
-                out.tests[path] = parse_log(repo, "\n".join(block))
+                found = parse_log(repo, "\n".join(block))
+                # pytest's own tests run inner sessions whose results also appear in the log
+                out.tests[path] = {t: s for t, s in found.items() if t.startswith(path)}
         else:
             block.append(line)
     return out
