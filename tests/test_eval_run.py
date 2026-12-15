@@ -64,7 +64,7 @@ class Recording:
 
 def test_b0_trusts_every_plausible_patch() -> None:
     p = B0().predict(load_pair("x", "r", "s"))
-    assert (p.p_wrong, p.verdict, p.dollars, p.seconds) == (0.0, "trust", 0.0, 0.0)
+    assert (p.p_wrong, p.verdict, p.replayed_seconds) == (0.0, "trust", 0.0)
     assert "b0" in REGISTRY
 
 
@@ -155,3 +155,34 @@ def test_unknown_verifier_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         er.main(["--verifier", "nope"])
     shutil.rmtree(tmp_path, ignore_errors=True)
+
+
+def test_harness_measures_dollars_from_the_ledger_and_seconds_by_the_clock(tmp_path: Path) -> None:
+    ledger = tmp_path / "ledger.jsonl"
+    now = [0.0]
+
+    def log(cost: float) -> None:
+        entry = {
+            "ts": "2026-12-15T00:00:00Z", "run_id": "r", "instance_id": None, "model": "m",
+            "input_tokens": 1, "output_tokens": 1, "cost_usd": cost, "cached": False,
+            "cache_key": "k",
+        }  # fmt: skip
+        with ledger.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+
+    class Spender:
+        name = "spender"
+
+        def predict(self, pair: Pair) -> Prediction:
+            log(0.25)
+            log(0.5)
+            now[0] += 2.0
+            return B0().predict(pair).model_copy(update={"replayed_seconds": 30.0})
+
+    log(99.0)  # spend from before this run must not be charged to it
+    labels = write_labels(tmp_path / "dev.csv")
+    run = tmp_path / "run"
+    er.run_eval(CFG, Spender(), labels, load_pair, run, ledger=ledger, clock=lambda: now[0])
+    with (run / "outputs" / "predictions.csv").open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert {(r["dollars"], r["seconds"]) for r in rows} == {("0.75", "32.0")}

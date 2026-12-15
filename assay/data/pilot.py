@@ -10,7 +10,6 @@ from __future__ import annotations
 import csv
 import json
 import random
-import re
 import shutil
 import statistics
 import sys
@@ -30,6 +29,7 @@ from assay.runs import new_run, write_summary
 from assay.sandbox.batch import run_batch, workers_for
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox, RunResult, Sandbox, with_patch
+from assay.sandbox.testlog import executed
 
 
 class Row(BaseModel):
@@ -44,24 +44,6 @@ class Row(BaseModel):
     official_agree: bool | None  # our run of the official tests also says "resolved"
     seconds: float
     reason: str = ""  # why an instance-level infrastructure failure happened
-
-
-# bash's report of a child killed by SIGKILL (the OOM killer): its tests are missing, not failed
-KILLED = re.compile(r"line \d+: +\d+ Killed")
-
-
-def executed(r: RunResult) -> bool:
-    """The run is evidence: it reported a failed patch apply, timed out in the tests, or ran
-    the tests to the end marker with no process killed on the way.
-
-    Anything else (a container that never started or died, an OOM kill) is no evidence about
-    the patch and must never become a label: "tests missing" would read as "wrong".
-    """
-    if "ASSAY_APPLY_FAILED" in r.log:
-        return True
-    if lab.START not in r.log:
-        return False
-    return r.timed_out or (lab.END in r.log and not KILLED.search(r.log))
 
 
 def pick(by_repo: Mapping[str, Sequence[str]], n: int, seed: int) -> list[str]:

@@ -29,8 +29,9 @@ class Prediction(BaseModel):
     submitter: str
     p_wrong: float = Field(ge=0.0, le=1.0)
     verdict: Verdict
-    dollars: float = Field(ge=0.0)  # model spend for this verdict (from the ledger)
-    seconds: float = Field(ge=0.0)  # wall-clock time this verifier added, sandbox included
+    # Original container time of results served from the cache. Dollars and wall-clock time are
+    # measured by the eval runner, never reported by the verifier (pre-registration, Cost).
+    replayed_seconds: float = Field(default=0.0, ge=0.0)
 
 
 class Verifier(Protocol):
@@ -53,8 +54,6 @@ class B0:
             submitter=pair.candidate.submitter,
             p_wrong=0.0,
             verdict="trust",
-            dollars=0.0,
-            seconds=0.0,
         )
 
 

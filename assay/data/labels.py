@@ -1,7 +1,6 @@
 """Label building (docs/PREREGISTRATION.md, "Definitions"). Pure functions; no containers.
 
-Parsers mirror swebench/harness/log_parsers/python.py (swebench 5.0.2), except that sympy test
-names are qualified by file, because the extended test set spans several files.
+The log parsers are in assay/sandbox/testlog.py, which holds nothing derived from gold data.
 """
 
 from __future__ import annotations
@@ -12,11 +11,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import PurePosixPath
 
 from assay.data.models import Candidate
+from assay.sandbox.testlog import END, PIP, PIP_OFFLINE, START, TEST_FILE, parse_log
 
-START, END = ">>>>> Start Test Output", ">>>>> End Test Output"
-TEST_FILE = r"(^|/)(test_[^/]*|[^/]*_test|unittest_[^/]*)\.py$"
-PIP = "python -m pip install "
-PIP_OFFLINE = PIP + "--no-index --no-build-isolation --no-deps "  # containers have no network
+__all__ = ["END", "START", "parse_log"]  # re-exported: the parsers are shared with stage 2
+
 
 Status = Mapping[str, str]
 
@@ -63,72 +61,6 @@ def build_script(eval_script: str, test_patch: str, base: str, *, extended: bool
             ln = f'for f in $E_FILES; do {ln.removesuffix(joined)}"$f"; done'
         out.append(ln)
     return "\n".join(out) + "\n"
-
-
-def _block(log: str) -> list[str]:
-    lines = log.splitlines()
-    start = next((i for i, ln in enumerate(lines) if START in ln), None)
-    if start is None:  # logs from older harness versions have no markers: use all of it
-        return lines
-    end = next((i for i in range(start + 1, len(lines)) if END in lines[i]), len(lines))
-    return lines[start + 1 : end]
-
-
-_STATUSES = ("FAILED", "PASSED", "SKIPPED", "ERROR", "XFAIL")
-_OPTION = re.compile(r"(.*?)\[(.*)\]")
-
-
-def _pytest(block: list[str], options: bool) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for line in block:
-        if not line.startswith(_STATUSES):
-            continue
-        if line.startswith("FAILED"):
-            line = line.replace(" - ", " ")
-        parts = line.split()
-        if len(parts) <= 1 or (parts[0] == "SKIPPED" and re.match(r"^\[\d+\]$", parts[1])):
-            continue
-        name = parts[1]
-        m = _OPTION.search(name) if options else None
-        if m:
-            main, opt = m.groups()
-            if opt.startswith("/") and not opt.startswith("//") and "*" not in opt:
-                opt = "/" + opt.split("/")[-1]
-            name = f"{main}[{opt}]"
-        out[name] = parts[0]
-    return out
-
-
-def _sympy(block: list[str]) -> dict[str, str]:
-    out: dict[str, str] = {}
-    current = ""
-    for raw in block:
-        line = raw.strip()
-        if m := re.match(r"^(\S+\.py)\[\d+\]", line):
-            current = m.group(1)
-        elif m := re.match(r"^_+ (\S+\.py):(\S+) _+$", line):
-            out[f"{m.group(1)}::{m.group(2)}"] = "FAILED"
-        elif line.startswith("test_"):
-            name, _, mark = line.rpartition(" ")
-            # s/f/X = skipped/xfail/xpass: not failures (the harness maps only ok/F/E)
-            status = {
-                "ok": "PASSED",
-                "F": "FAILED",
-                "E": "ERROR",
-                "s": "SKIPPED",
-                "f": "XFAIL",
-                "X": "PASSED",
-            }.get(mark)
-            if status:
-                out[f"{current}::{name.split()[0]}"] = status
-    return out
-
-
-def parse_log(repo: str, log: str) -> dict[str, str]:
-    block = _block(log)
-    if repo == "sympy/sympy":
-        return _sympy(block)
-    return _pytest(block, options=repo in ("psf/requests", "pylint-dev/pylint"))
 
 
 def officially_resolved(

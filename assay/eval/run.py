@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -25,6 +26,7 @@ from assay.data.models import Candidate
 from assay.data.swebench import load_instances
 from assay.eval.report import write_report
 from assay.eval.verifiers import REGISTRY, Pair, Prediction, Verifier
+from assay.llm.gateway import LedgerEntry
 from assay.runs import new_run, write_summary
 
 PairLoader = Callable[[str, str, str], Pair]  # (instance_id, repo, submitter) -> Pair
@@ -61,20 +63,40 @@ def _write(path: Path, header: list[str], rows: Sequence[Sequence[object]]) -> N
         w.writerows(rows)
 
 
+def _ledger_costs(path: Path) -> list[float]:
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [LedgerEntry.model_validate_json(ln).cost_usd for ln in lines if ln.strip()]
+
+
 def run_eval(
-    cfg: dict[str, Any], verifier: Verifier, labels_csv: Path, load_pair: PairLoader, run_dir: Path
+    cfg: dict[str, Any],
+    verifier: Verifier,
+    labels_csv: Path,
+    load_pair: PairLoader,
+    run_dir: Path,
+    ledger: Path = Path("runs/ledger.jsonl"),
+    clock: Callable[[], float] = time.perf_counter,
 ) -> None:
     rows = labelled_rows(labels_csv)
-    preds: list[Prediction] = [
-        verifier.predict(load_pair(r.instance_id, r.repo, r.submitter)) for r in rows
-    ]
+    preds: list[Prediction] = []
+    costs: list[tuple[float, float]] = []  # dollars, seconds
+    for r in rows:
+        pair = load_pair(r.instance_id, r.repo, r.submitter)
+        before, start = len(_ledger_costs(ledger)), clock()
+        p = verifier.predict(pair)
+        # to 0.1 s, so that timer noise does not make two runs of the same verifier differ
+        seconds = round(clock() - start + p.replayed_seconds, 1)
+        costs.append((sum(_ledger_costs(ledger)[before:]), seconds))
+        preds.append(p)
     out = run_dir / "outputs"
     out.mkdir(parents=True, exist_ok=True)
     _write(
         out / "predictions.csv",
         ["instance_id", "submitter", "p_wrong", "verdict", "dollars", "seconds"],
-        [[p.instance_id, p.submitter, repr(p.p_wrong), p.verdict, repr(p.dollars),
-          repr(p.seconds)] for p in preds],
+        [[p.instance_id, p.submitter, repr(p.p_wrong), p.verdict, repr(float(usd)), repr(secs)]
+         for p, (usd, secs) in zip(preds, costs, strict=True)],
     )  # fmt: skip
     _write(  # labels joined only now, after every prediction exists
         out / "labels.csv",
