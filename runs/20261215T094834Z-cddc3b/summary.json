@@ -1,0 +1,65 @@
+{
+  "pylint-dev__pylint-8898": {
+    "base": {
+      "evidence": true,
+      "files_finished": 88,
+      "files_lost": 0,
+      "passed": 1802,
+      "seconds": 100.4,
+      "tests": 1815,
+      "timed_out": false
+    },
+    "patch": {
+      "evidence": true,
+      "files_finished": 88,
+      "files_lost": 0,
+      "passed": 1801,
+      "seconds": 79.5,
+      "tests": 1815,
+      "timed_out": false
+    },
+    "unconfirmed_new_failures": 1
+  },
+  "pytest-dev__pytest-10356": {
+    "base": {
+      "evidence": true,
+      "files_finished": 102,
+      "files_lost": 0,
+      "passed": 2490,
+      "seconds": 54.7,
+      "tests": 2933,
+      "timed_out": false
+    },
+    "patch": {
+      "evidence": true,
+      "files_finished": 102,
+      "files_lost": 0,
+      "passed": 2490,
+      "seconds": 45.8,
+      "tests": 2933,
+      "timed_out": false
+    },
+    "unconfirmed_new_failures": 0
+  },
+  "sympy__sympy-24539": {
+    "base": {
+      "evidence": true,
+      "files_finished": 566,
+      "files_lost": 0,
+      "passed": 9591,
+      "seconds": 991.0,
+      "tests": 10165,
+      "timed_out": false
+    },
+    "patch": {
+      "evidence": true,
+      "files_finished": 566,
+      "files_lost": 0,
+      "passed": 9590,
+      "seconds": 967.5,
+      "tests": 10165,
+      "timed_out": false
+    },
+    "unconfirmed_new_failures": 1
+  }
+}

@@ -11,6 +11,7 @@ STAGES = Path(__file__).resolve().parents[1] / "assay" / "stages"
 GOLD_MODULES = [
     "assay.data.labels",
     "assay.data.pilot",
+    "assay.data.recheck",
     "assay.data.swebench",
     "assay.data.leaderboard",
     "assay.data.split",
