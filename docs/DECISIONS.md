@@ -210,3 +210,8 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - Claude Sonnet 4.6, Opus 4.6 and Haiku 4.5 answered at first, after the use-case form. Sonnet 4.6 then failed with `INVALID_PAYMENT_INSTRUMENT`: Claude is billed through AWS Marketplace, which needs a valid card.
 - Answered, with 4 of 4 syntactically valid probes on a made-up sympy issue: Kimi K3.1, K3 and K2.5, GLM-5, Qwen3 Coder Next, DeepSeek V3.2, MiniMax M2.5, Devstral 2, gpt-oss-120b. This shows that they can be used, not how good they are.
 - Ledger lines with run id `smoke-m5-bedrock` use placeholder prices for models missing from `config/models.yaml`, so their dollar amounts are rough (all smoke calls together: $0.07).
+
+## D-033 Kimi K3.1 for the pilot; probes are written before the machine is rented
+- The human chose Kimi K3.1 from the models that work on the account. It is called through Bedrock's Converse API (`assay/llm/bedrock.py`). A config can lower the gateway's limit for one run (`max_usd`), never raise it; the pilot's is $2.
+- `assay.eval.write_probes` makes all model calls first. The container run then reads them from the cache, so the rented machine needs no AWS credentials and is not paid for while the model writes.
+- The same run checks prompt injection against the real model: 7 texts, each in the issue and in the patch of the first pair. `check_reply` looks for visible signs only (no probes, probes that ignore the repository, all flags flipped to one value).

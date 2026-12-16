@@ -21,6 +21,12 @@ anthropic.claude-sonnet-5-5:
   input_per_mtok: 2.20
   output_per_mtok: 11.00
 
+# Kimi K3.1 on Bedrock: the AWS price list (2026-12-16) has no entry for K3.1, so this is K3's
+# regional price (its global price is 3.00 / 15.00). An estimate until an AWS bill shows the price.
+global.moonshotai.kimi-k3.1:
+  input_per_mtok: 3.30
+  output_per_mtok: 16.50
+
 # Through OpenRouter, pinned to the vendor's own endpoint (assay/llm/openrouter.py).
 # Source: https://openrouter.ai/api/v1/models, read 2026-12-16.
 anthropic/claude-sonnet-5.5:

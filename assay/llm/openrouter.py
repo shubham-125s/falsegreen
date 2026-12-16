@@ -18,6 +18,7 @@ from typing import Any
 import anthropic
 from pydantic import BaseModel
 
+from assay.llm.bedrock import BedrockProvider
 from assay.llm.gateway import AnthropicProvider, Effort, LLMError, Message, Provider, ProviderReply
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -117,23 +118,33 @@ def bedrock_client() -> anthropic.AnthropicBedrockMantle:
     return anthropic.AnthropicBedrockMantle(aws_region=region, timeout=300.0, max_retries=4)
 
 
-def _route(model: str) -> str:
+def route(model: str) -> str:
+    """`vendor/model`: OpenRouter; `anthropic.model` or an AWS profile such as
+    `global.vendor.model`: Amazon Bedrock; a bare Claude id: Anthropic."""
     if "/" in model:
         return "openrouter"
+    if model.startswith(("global.", "us.")):
+        return "converse"
     return "bedrock" if model.startswith("anthropic.") else "anthropic"
 
 
 class RoutingProvider:
-    """`vendor/model` goes to OpenRouter, `anthropic.model` to Amazon Bedrock, a bare Claude id
-    to Anthropic. A provider is created on first use, so a run needs only the key it uses."""
+    """Picks the provider from the model name, see `route`. A provider is created on first use,
+    so a run needs only the key it uses."""
 
     def __init__(
         self,
         direct: Callable[[], Provider] = AnthropicProvider,
         router: Callable[[], Provider] = OpenRouterProvider,
         bedrock: Callable[[], Provider] = lambda: AnthropicProvider(bedrock_client()),
+        converse: Callable[[], Provider] = BedrockProvider,
     ) -> None:
-        self._make = {"anthropic": direct, "openrouter": router, "bedrock": bedrock}
+        self._make = {
+            "anthropic": direct,
+            "openrouter": router,
+            "bedrock": bedrock,
+            "converse": converse,
+        }
         self._made: dict[str, Provider] = {}
 
     def send(
@@ -145,9 +156,9 @@ class RoutingProvider:
         effort: Effort | None,
         schema: type[BaseModel] | None,
     ) -> ProviderReply:
-        route = _route(model)
-        if route not in self._made:
-            self._made[route] = self._make[route]()
-        return self._made[route].send(
+        way = route(model)
+        if way not in self._made:
+            self._made[way] = self._make[way]()
+        return self._made[way].send(
             model=model, messages=messages, max_tokens=max_tokens, effort=effort, schema=schema
         )

@@ -115,16 +115,30 @@ def suite_stage(cfg: dict[str, Any], evidence_limit: int = 20) -> SuiteStage:
     )
 
 
-def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNALS) -> DiffStage:
+def capped_gateway(run_id: str, max_usd: float | None) -> Gateway:
+    """`max_usd` can lower the run limit of config/budget.yaml, never raise it."""
+    gateway = Gateway.from_config(run_id, provider=RoutingProvider())
+    if max_usd is not None:
+        limit = min(max_usd, gateway.budget.per_run_usd)
+        gateway.budget = gateway.budget.model_copy(update={"per_run_usd": limit})
+    return gateway
+
+
+def probe_writer(cfg: dict[str, Any], run_id: str) -> ProbeWriter:
     d = cfg["diff"]
-    writer = ProbeWriter(
-        Gateway.from_config(run_id, provider=RoutingProvider()),
+    return ProbeWriter(
+        capped_gateway(run_id, d.get("max_usd")),
         d["model"],
         max_probes=d["max_probes"],
         max_tokens=d["max_tokens"],
         effort=d["effort"],
         max_chars=d["max_chars"],
     )
+
+
+def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNALS) -> DiffStage:
+    d = cfg["diff"]
+    writer = probe_writer(cfg, run_id)
     pool = PeerPool(Path(cfg["experiments"]), d["peers"], cfg["seed"])
     return DiffStage(
         writer, lambda i, c: pool.peers(i.instance_id, c), signals, d["probe_timeout_s"]
