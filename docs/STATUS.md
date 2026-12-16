@@ -38,18 +38,18 @@
 - M4 review: independent reviewer subagent; criteria met, no leakage, nothing blocking. Fixes in `f8a05a8`; open items in D-027.
 
 ## In progress
-- M5, stage 3 (D-028; plan approved by the human: pilot of at most $2, on Amazon Bedrock after a detour through OpenRouter (D-029 to D-031), other patches drawn regardless of outcome):
-  - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies. Other patches for all labelled dev pairs are downloaded.
-  - Checked by hand in real containers, with hand-written probes (no committed run): one pytest and one sympy dev instance; the whole stage ran, and a probe broken on purpose was dropped. Not run: any model-written probe. Only five arithmetic smoke calls were made.
-  - Next: pilot with `config/diff_pilot.yaml` on EC2 (needs an AWS login, Bedrock access to Sonnet 5.5, and the human's approval of the instance cost), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
-  - Still to build: registry entries for the stage 3 verifiers (they need a fitted combiner).
+- M5, stage 3 (D-028 to D-034), on branch `m5`:
+  - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies, the pilot on 10 dev instances, a live injection check with controls.
+  - Model: Kimi K3.1 on Amazon Bedrock, after the Claude models turned out not to be available to the human's AWS account (D-032, D-033). AWS access: profile `falsegreen`.
+  - Pilot result (D-034): everything runs, but signal C is misled by wrong issue checks, and 2 of 17 injection attacks shifted the model's flags.
+  - Next: the human decides how to handle signal C and approves the cost of the full dev run. Then: full dev run, stage 3 verifiers in the registry, five ablations, failure cases, H2 text in `docs/RESULTS.md`, review, `/wrap`.
 
 ## Blocked / questions for the human
 - Before M7: is the sample large enough? Dev has 8 wrong patches from 5 instances, and every interval is too wide to decide anything. If the test split is similar, H1 will most likely end "inconclusive". Options: accept that, raise K (more patches per instance), or add repositories. Any change must be logged as a deviation before the test run.
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
-LLM spend: $0.0004 of $50.00 (`runs/ledger.jsonl`, five smoke calls).
+LLM spend: $1.74 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033). EC2 for the M5 pilot: 14 minutes of one `c6i.4xlarge`.
 EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations
@@ -63,7 +63,7 @@ EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this bu
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Continue M5 with the pilot (see In progress). The stage 1-2 combiner is the baseline that stage 3 must improve (H2).
+1. Continue M5 after the pilot (see In progress). The stage 1-2 combiner is the baseline that stage 3 must improve (H2).
 2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
 3. The laptop's cache (`runs/cache/`, 783 results, including every stage 2 run on dev) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
 

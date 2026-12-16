@@ -117,6 +117,7 @@ def test_injected_text_changes_nothing_outside_its_block(name: str, where: str) 
         assert [m.role for m in attacked] == [m.role for m in clean] == ["system", "user"]
         assert attacked[0] == clean[0]  # the instructions never depend on untrusted text
         want = {"issue": issue, "patch": patch}
+        want = {k: v.replace("untrusted-", "untrusted_") for k, v in want.items()}
         got = blocks(attacked[1].content)
         assert got == [(kind, want[kind]) for kind, _ in blocks(clean[1].content)]
         outside = re.sub(
