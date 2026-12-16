@@ -89,7 +89,7 @@ def label(gold_runs: Sequence[Status], cand_runs: Sequence[Status]) -> tuple[int
     return (1 if broken else 0), broken
 
 
-def _normalise(patch: str) -> str:
+def normalise(patch: str) -> str:
     lines = [ln.rstrip() for ln in patch.splitlines() if not ln.startswith("index ")]
     return "\n".join(lines).strip("\n")
 
@@ -98,7 +98,7 @@ def dedupe(cands: Sequence[Candidate]) -> list[tuple[Candidate, int]]:
     """One (representative, group size) per distinct patch; representative = first entry by name."""
     groups: dict[str, list[Candidate]] = {}
     for c in sorted(cands, key=lambda c: c.submitter):
-        groups.setdefault(_normalise(c.patch), []).append(c)
+        groups.setdefault(normalise(c.patch), []).append(c)
     return sorted(((g[0], len(g)) for g in groups.values()), key=lambda x: x[0].submitter)
 
 
