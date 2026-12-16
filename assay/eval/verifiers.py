@@ -17,10 +17,14 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from assay.data.models import Candidate, Instance
+from assay.eval.peers import PeerPool
+from assay.llm.gateway import Gateway
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
 from assay.stages.base import Stage, StageContext
 from assay.stages.combine import CrossFit
+from assay.stages.diff import SIGNALS, DiffStage
+from assay.stages.probes import ProbeWriter
 from assay.stages.static import StaticStage
 from assay.stages.suite import SuiteStage, suite_executed
 
@@ -42,6 +46,7 @@ class Prediction(BaseModel):
     # Original container time of results served from the cache. Dollars and wall-clock time are
     # measured by the eval runner, never reported by the verifier (pre-registration, Cost).
     replayed_seconds: float = Field(default=0.0, ge=0.0)
+    replayed_dollars: float = Field(default=0.0, ge=0.0)  # same, for cached model replies
 
 
 class Verifier(Protocol):
@@ -94,6 +99,7 @@ class StagesVerifier:
             p_wrong=self.combiner.model_for(pair.instance.instance_id).prob(x),
             verdict="review",
             replayed_seconds=max(0.0, sum(r.seconds for r in got.values()) - executed),
+            replayed_dollars=sum(r.replayed_usd for r in got.values()),
         )
 
 
@@ -105,6 +111,22 @@ def suite_stage(cfg: dict[str, Any], evidence_limit: int = 20) -> SuiteStage:
         cfg["base_runs"],
         cfg["retry_timeout_s"],
         evidence_limit,
+    )
+
+
+def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNALS) -> DiffStage:
+    d = cfg["diff"]
+    writer = ProbeWriter(
+        Gateway.from_config(run_id),
+        d["model"],
+        max_probes=d["max_probes"],
+        max_tokens=d["max_tokens"],
+        effort=d["effort"],
+        max_chars=d["max_chars"],
+    )
+    pool = PeerPool(Path(cfg["experiments"]), d["peers"], cfg["seed"])
+    return DiffStage(
+        writer, lambda i, c: pool.peers(i.instance_id, c), signals, d["probe_timeout_s"]
     )
 
 

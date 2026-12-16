@@ -25,13 +25,14 @@ class PeerPool:
 
     def _draw(self, instance_id: str) -> list[Candidate]:
         """One more than needed, so that a candidate found among them can be left out."""
-        entries = sorted(lb.s3_entries(self.cache, self.get))
+        logs = lb.s3_entries(self.cache, self.get)
+        entries = sorted(logs)
         random.Random(f"{self.seed}:peers:{instance_id}").shuffle(entries)
         distinct: dict[str, Candidate] = {}
         for name in entries:
             if len(distinct) > self.n:
                 break
-            for c in lb.candidates(self.cache, instance_id, [name], self.get):
+            for c in lb.candidates(self.cache, instance_id, [name], self.get, logs):
                 if key := normalise(c.patch):
                     distinct.setdefault(key, c)
         return list(distinct.values())

@@ -88,7 +88,7 @@ def run_eval(
         p = verifier.predict(pair)
         # to 0.1 s, so that timer noise does not make two runs of the same verifier differ
         seconds = round(clock() - start + p.replayed_seconds, 1)
-        costs.append((sum(_ledger_costs(ledger)[before:]), seconds))
+        costs.append((sum(_ledger_costs(ledger)[before:]) + p.replayed_dollars, seconds))
         preds.append(p)
     out = run_dir / "outputs"
     out.mkdir(parents=True, exist_ok=True)

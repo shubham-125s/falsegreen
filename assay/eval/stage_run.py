@@ -1,4 +1,4 @@
-"""Run stages 1 and 2 on every labelled dev pair (M4).
+"""Run verifier stages on the labelled dev pairs (M4, M5).
 
 Run: `uv run python -m assay.eval.stage_run [config]`. Writes one JSON line per pair to
 runs/<id>/outputs/stages.jsonl. Labels are never written next to the results here. Container
@@ -10,14 +10,14 @@ from __future__ import annotations
 import json
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import count
 from pathlib import Path
 
 import yaml
 
 from assay.eval.run import LabelRow, PairLoader, dev_pair_loader, labelled_rows
-from assay.eval.verifiers import suite_stage
+from assay.eval.verifiers import diff_stage, suite_stage
 from assay.runs import new_run, write_summary
 from assay.sandbox.batch import run_batch, workers_for
 from assay.sandbox.cache import CachedSandbox
@@ -27,6 +27,15 @@ from assay.stages.static import StaticStage
 from assay.stages.suite import suite_executed
 
 Key = tuple[str, str, str]  # instance_id, repo, submitter
+
+
+def select_rows(rows: Sequence[LabelRow], instances: Sequence[str] | None) -> list[LabelRow]:
+    """Only the named instances; None means all."""
+    if instances is None:
+        return list(rows)
+    if unknown := set(instances) - {r.instance_id for r in rows}:
+        raise ValueError(f"no labelled dev pair for {sorted(unknown)}")
+    return [r for r in rows if r.instance_id in instances]
 
 
 def schedule(rows: Sequence[LabelRow]) -> list[Key]:
@@ -82,17 +91,19 @@ def run_stages(
 
 def main(config_path: Path = Path("config/stages_dev.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
-    rows = labelled_rows(Path(cfg["labels"]))
+    rows = select_rows(labelled_rows(Path(cfg["labels"])), cfg.get("instances"))
     run_dir = new_run(cfg, cfg["seed"])
     docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
     sb = CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
     ncpu, mem = docker.capacity()
     gib = int(float(cfg["memory"].removesuffix("g")) * 1024**3)
     workers = workers_for(ncpu, mem, gib, float(cfg["cpus"]))
-    stages: list[Stage] = [
-        StaticStage(),
-        suite_stage(cfg),
-    ]
+    build: dict[str, Callable[[], Stage]] = {
+        "static": StaticStage,
+        "suite": lambda: suite_stage(cfg),
+        "diff": lambda: diff_stage(cfg, run_dir.name),
+    }
+    stages = [build[name]() for name in cfg.get("stages", ["static", "suite"])]
     load = dev_pair_loader(Path(cfg["dataset"]), Path(cfg["experiments"]))
     print(f"{len(rows)} pairs, {workers} workers", flush=True)
     counts = run_stages(

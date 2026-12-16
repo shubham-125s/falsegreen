@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from assay.data import leaderboard as lb
 from assay.data.models import Candidate
 from assay.eval.peers import PeerPool
@@ -54,3 +56,18 @@ def test_the_draw_is_seeded_and_does_not_depend_on_the_order_of_calls(tmp_path: 
     b = PeerPool(tmp_path / "b", 5, 1, web(MANY)).peers("a-1", cand("mine"))
     c = PeerPool(tmp_path / "a", 5, 2, web(MANY)).peers("a-1", cand("mine"))
     assert a == b != c
+
+
+def test_the_entry_list_is_read_once_per_draw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads = []
+    real = lb.s3_entries
+
+    def counted(cache: Path, get: lb.Fetch = lb.http_get) -> dict[str, str]:
+        reads.append(1)
+        return real(cache, get)
+
+    monkeypatch.setattr(lb, "s3_entries", counted)
+    PeerPool(tmp_path, 5, 1, web(MANY)).peers("a-1", cand("mine"))
+    assert len(reads) == 1
