@@ -11,7 +11,16 @@ from collections.abc import Mapping, Sequence
 from pathlib import PurePosixPath
 
 from assay.data.models import Candidate
-from assay.sandbox.testlog import END, PIP, PIP_OFFLINE, START, TEST_FILE, parse_log
+from assay.sandbox.testlog import (
+    DJANGO_FILE,
+    END,
+    PIP,
+    PIP_OFFLINE,
+    START,
+    by_module,
+    files_pattern,
+    parse_log,
+)
 
 __all__ = ["END", "START", "parse_log"]  # re-exported: the parsers are shared with stage 2
 
@@ -23,9 +32,21 @@ def official_files(test_patch: str) -> list[str]:
     return re.findall(r"^diff --git a/(\S+) b/", test_patch, flags=re.M)
 
 
-def build_script(eval_script: str, test_patch: str, base: str, *, extended: bool) -> str:
+def _without_files(line: str, files: Sequence[str]) -> str:
+    """A test command without the official files (or django modules) at its end."""
+    modules = [f.removeprefix("tests/").removesuffix(".py").replace("/", ".") for f in files]
+    words = line.split(" ")
+    while words and words[-1] in {*files, *modules}:
+        words.pop()
+    return " ".join(words)
+
+
+def build_script(
+    eval_script: str, test_patch: str, base: str, *, extended: bool, repo: str = ""
+) -> str:
     """The official eval script, offline; with extended=True it runs E, not the official files."""
-    joined = " ".join(official_files(test_patch))
+    files = official_files(test_patch)
+    joined = " ".join(files)
     lines = [
         PIP_OFFLINE + ln.removeprefix(PIP) if ln.startswith(PIP) else ln
         for ln in eval_script.splitlines()
@@ -36,16 +57,16 @@ def build_script(eval_script: str, test_patch: str, base: str, *, extended: bool
     if checkout not in lines:
         raise ValueError(f"eval script has no line {checkout!r}")
     listings = []
-    for d in sorted({str(PurePosixPath(f).parent) for f in official_files(test_patch)}):
+    for d in sorted({str(PurePosixPath(f).parent) for f in files}):
         where = "" if d == "." else f" -- {d}/"
-        listings.append(f"git ls-tree --name-only {base}{where} | grep -E '{TEST_FILE}'")
+        listings.append(f"git ls-tree --name-only {base}{where} | grep -E '{files_pattern(repo)}'")
     define = [
         f"E_FILES=$( {{ printf '%s\\n' {joined}; {'; '.join(listings)}; }}"
         " | sort -u | tr '\\n' ' ')",
         'echo "ASSAY_E_FILES: $E_FILES"',
     ]
     out: list[str] = []
-    in_tests = False
+    in_tests = replaced = False
     for ln in lines:
         if ln == checkout and not any(x.startswith("E_FILES=") for x in out):
             out += define
@@ -55,11 +76,15 @@ def build_script(eval_script: str, test_patch: str, base: str, *, extended: bool
             in_tests = False
         if ln == checkout:
             ln = ln.removesuffix(joined) + "$E_FILES"
-        elif in_tests and ln.endswith(" " + joined):
+        elif in_tests and (command := _without_files(ln, files)) != ln:
             # one process per file, as the harness runs its files: no cross-file interference,
             # and a file that fails to import affects only itself
-            ln = f'for f in $E_FILES; do {ln.removesuffix(joined)}"$f"; done'
+            if repo == "django/django":
+                command = f'echo "{DJANGO_FILE}$f"; {by_module(command)}'
+            ln, replaced = f'for f in $E_FILES; do {command} "$f"; done', True
         out.append(ln)
+    if not replaced:  # otherwise the official files would run and pass for the extended set
+        raise ValueError("the test command does not end with the official files")
     return "\n".join(out) + "\n"
 
 
@@ -67,12 +92,10 @@ def officially_resolved(
     repo: str, status: Status, f2p: Sequence[str], p2p: Sequence[str], files: Sequence[str] = ()
 ) -> bool:
     """grading.py rules: every F2P passes (or xfails); every P2P passes, xfails or is skipped."""
-    if repo == "sympy/sympy":  # official sympy names are bare; keep only the official files
-        status = {
-            k.split("::")[-1]: v
-            for k, v in status.items()
-            if not files or k.split("::")[0] in files
-        }
+    if repo in ("sympy/sympy", "django/django"):  # official names are bare: drop our file prefix
+        parts = [(*k.partition("::"), v) for k, v in status.items()]
+        # no file: a django run without our markers, which holds the official files only
+        status = {name: v for f, _, name, v in parts if not files or not f or f in files}
     return all(status.get(t) in ("PASSED", "XFAIL") for t in f2p) and all(
         status.get(t) in ("PASSED", "XFAIL", "SKIPPED") for t in p2p
     )

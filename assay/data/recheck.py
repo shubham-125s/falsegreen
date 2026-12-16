@@ -33,7 +33,11 @@ def main(config_path: Path = Path("config/e_mode_recheck.yaml")) -> None:
         for iid in cfg["instances"]:
             g = golds[iid]
             script = lab.build_script(
-                g.eval_script, g.test_patch, insts[iid].base_commit, extended=True
+                g.eval_script,
+                g.test_patch,
+                insts[iid].base_commit,
+                extended=True,
+                repo=insts[iid].repo,
             )
             res = docker.run(g.image, with_patch(g.patch, script), cfg["timeout_s"])
             w.writerow([iid, round(res.seconds, 1), res.timed_out, executed(res)])

@@ -17,7 +17,15 @@ from dataclasses import dataclass, field
 
 from assay.data.models import Candidate, Instance
 from assay.sandbox.docker import RunResult, with_patch
-from assay.sandbox.testlog import END, PIP_OFFLINE, START, TEST_FILE, parse_log
+from assay.sandbox.testlog import (
+    DJANGO_FILE,
+    END,
+    PIP_OFFLINE,
+    START,
+    by_module,
+    files_pattern,
+    parse_log,
+)
 from assay.stages.base import StageContext, StageError, StageResult
 
 # repo -> (folder holding its tests, test command)
@@ -29,6 +37,20 @@ SUITES = {
     "pytest-dev/pytest": ("testing/", "pytest -rA"),
     "pylint-dev/pylint": ("tests/", "pytest -rA"),
     "psf/requests": (".", "pytest -rA"),
+    "django/django": (
+        "tests/",
+        "env LC_ALL=C.UTF-8 "
+        + by_module("./tests/runtests.py --verbosity 2 --settings=test_sqlite --parallel 1"),
+    ),
+    "sphinx-doc/sphinx": ("tests/", "python -m pytest -rA"),
+    "matplotlib/matplotlib": ("lib/", "pytest -rA"),
+    "scikit-learn/scikit-learn": ("sklearn/", "pytest -rA"),
+    # its oldest pytest has no -rA for passed tests: their status is read from the progress lines
+    "astropy/astropy": (
+        "astropy/",
+        "pytest -rA -vv -o console_output_style=classic --tb=no",
+    ),
+    "pydata/xarray": ("xarray/", "pytest -rA"),
 }
 _FILE = re.compile(r"^ASSAY_FILE_END (\S+) (\d+) (\d+)$")
 _BEGIN = "ASSAY_FILE_BEGIN "
@@ -39,6 +61,14 @@ SETUP = (  # part of the cache key: any edit discards every cached stage 2 run
     "git config --global --add safe.directory /testbed\n"
     f"{PIP_OFFLINE}-e . </dev/null\n"
 )
+
+
+def setup_script(repo: str) -> str:
+    if repo == "scikit-learn/scikit-learn":  # as the public harness installs it
+        return SETUP.replace("-e .", "--no-use-pep517 -e .")
+    return SETUP
+
+
 LOST = (124, 137)  # `timeout` expired, or the process was killed (memory): no evidence
 
 
@@ -57,11 +87,11 @@ def suite_script(
         listing = "cat > /tmp/files <<'ASSAY_FILES'\n" + "\n".join(files) + "\nASSAY_FILES\n"
     else:
         listing = (
-            f"git ls-tree -r --name-only {base} -- {folder} | grep -E '{TEST_FILE}'"
-            " | sort > /tmp/files\n"
+            f"git ls-tree -r --name-only {base} -- {folder}"
+            f" | grep -E '{files_pattern(instance.repo)}' | sort > /tmp/files\n"
         )
     return (
-        f"{SETUP}"
+        f"{setup_script(instance.repo)}"
         f"{listing}"
         # the patch cannot hide a regression by editing the tests that would show it
         f"xargs -a /tmp/files git checkout {base} -- || {{ echo ASSAY_NO_TESTS; exit 98; }}\n"
@@ -108,7 +138,7 @@ def parse_suite(repo: str, log: str) -> SuiteRun:
             if rc in LOST:
                 out.lost.add(path)
             else:
-                found = parse_log(repo, "\n".join(block))
+                found = parse_log(repo, "\n".join([DJANGO_FILE + path, *block]))
                 # pytest's own tests run inner sessions whose results also appear in the log
                 out.tests[path] = {t: s for t, s in found.items() if t.startswith(path)}
         else:

@@ -76,12 +76,14 @@ def label_instance(
 ) -> list[Row]:
     files = lab.official_files(gold.test_patch)
     e_mode = "extended"
-    script = lab.build_script(gold.eval_script, gold.test_patch, inst.base_commit, extended=True)
+    script = lab.build_script(
+        gold.eval_script, gold.test_patch, inst.base_commit, extended=True, repo=inst.repo
+    )
     gold_runs = _runs(sb, gold.image, gold.patch, script, reps, timeout_s)
     if all(executed(r) for r in gold_runs) and any(r.timed_out for r in gold_runs):
         e_mode = "official"
         script = lab.build_script(
-            gold.eval_script, gold.test_patch, inst.base_commit, extended=False
+            gold.eval_script, gold.test_patch, inst.base_commit, extended=False, repo=inst.repo
         )
         gold_runs = _runs(sb, gold.image, gold.patch, script, reps, timeout_s)
     gold_infra = not all(executed(r) for r in gold_runs)
