@@ -38,10 +38,10 @@
 - M4 review: independent reviewer subagent; criteria met, no leakage, nothing blocking. Fixes in `f8a05a8`; open items in D-027.
 
 ## In progress
-- M5, stage 3 (D-028; plan approved by the human: Sonnet 5.5, pilot of at most $2, other patches drawn regardless of outcome):
+- M5, stage 3 (D-028; plan approved by the human: pilot of at most $2, model since changed by the human to GLM-5.4 through OpenRouter (D-029, D-030), other patches drawn regardless of outcome):
   - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies. Other patches for all labelled dev pairs are downloaded.
-  - Not run: any model call, and any probe in a real container (Docker was not running; the probe script was tested with local bash and Python).
-  - Next: pilot with `config/diff_pilot.yaml` (needs `OPENROUTER_API_KEY` in `.env` and Docker), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
+  - Checked by hand in real containers, with hand-written probes (no committed run): one pytest and one sympy dev instance; the whole stage ran, and a probe broken on purpose was dropped. Not run: any model-written probe. Only five arithmetic smoke calls were made.
+  - Next: pilot with `config/diff_pilot.yaml` (`OPENROUTER_API_KEY` is in `.env`; the account still needs credit, balance was $0), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
   - Still to build: registry entries for the stage 3 verifiers (they need a fitted combiner).
 
 ## Blocked / questions for the human
@@ -49,7 +49,7 @@
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
-LLM spend: $0.00 of $50.00 (no `runs/ledger.jsonl` yet; no real model call made).
+LLM spend: $0.0004 of $50.00 (`runs/ledger.jsonl`, five smoke calls).
 EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations
