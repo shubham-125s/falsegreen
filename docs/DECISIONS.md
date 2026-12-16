@@ -193,3 +193,9 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - The human has OpenRouter credit, not an Anthropic API key. `assay/llm/openrouter.py` sends models named `vendor/model` there; the gateway (budget, ledger, cache) is unchanged. No new dependency.
 - Requests are pinned to the model's own vendor without fallbacks, because other hosts may serve a compressed version or charge another price. `latest` aliases and `:free` variants are refused: the model behind an alias changes over time, so a run could not be reproduced.
 - Retries only on HTTP 429, 502 and 503. A timeout is not retried, because the call may already have been billed; such a call is missing from the ledger, so compare the ledger with OpenRouter's activity page after each paid run.
+
+## D-030 The reply format is spelled out in the prompt
+- With `z-ai/glm-5.4`, the prompt token count was the same with and without a schema (19 tokens), so Z.ai enforces the schema without showing it to the model. One smoke call answered `{"n": 2}` to "What is 2+3?"; three clearer wordings were right. So the prompt itself now describes every field.
+- The OpenRouter account had no credit ($0 balance; the key's $50 is only a cap). The smoke calls went through anyway. Their cost in the ledger matches the cost OpenRouter reported per call.
+- The stage run can remove an instance's image after its last pair (`remove_images`), because the laptop's disk is nearly full.
+- The spending ledger is committed (hard rule 2). The secret scanner took its `cache_key` (a sha256 of the prompt) for an API key, so `.gitleaks.toml` allows exactly that field in that file; a fake key added to the same file was still caught.

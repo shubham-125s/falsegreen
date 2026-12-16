@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from itertools import count
 from pathlib import Path
+from threading import Lock
 
 import yaml
 
@@ -24,7 +25,7 @@ from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
 from assay.stages.base import Stage, StageContext
 from assay.stages.static import StaticStage
-from assay.stages.suite import suite_executed
+from assay.stages.suite import image_for, suite_executed
 
 Key = tuple[str, str, str]  # instance_id, repo, submitter
 
@@ -56,7 +57,14 @@ def run_stages(
     context: StageContext,
     workers: int,
     out: Path,
+    instance_done: Callable[[str], None] | None = None,
 ) -> Counter[str]:
+    """`instance_done` is called after the last pair of each instance (to free its image);
+    pairs then run grouped by instance."""
+    if instance_done:
+        pairs = sorted(pairs)
+    left = Counter(k[0] for k in pairs)
+    lock = Lock()
     loaded = {k: load(*k) for k in pairs}  # before the threads: the loader is not thread-safe
     finished = count(1)
 
@@ -70,6 +78,11 @@ def run_stages(
             return got
         finally:  # printed as it happens: the batch returns only when every pair is done
             print(f"{next(finished)}/{len(pairs)} {key[0]} {key[2]} {state}", flush=True)
+            with lock:
+                left[key[0]] -= 1
+                last = not left[key[0]]
+            if last and instance_done:
+                instance_done(key[0])
 
     lines: dict[Key, str] = {}
     counts: Counter[str] = Counter()
@@ -109,6 +122,7 @@ def main(config_path: Path = Path("config/stages_dev.yaml")) -> None:
     counts = run_stages(
         schedule(rows), load, stages, StageContext(sandbox=sb), workers,
         run_dir / "outputs" / "stages.jsonl",
+        (lambda iid: docker.remove(image_for(iid))) if cfg.get("remove_images") else None,
     )  # fmt: skip
     per_repo: dict[str, set[str]] = defaultdict(set)
     for r in rows:

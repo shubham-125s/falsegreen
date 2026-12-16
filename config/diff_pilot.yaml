@@ -13,7 +13,7 @@ instances:           # the labelled M1 pilot instances (the tenth, from requests
   - sympy__sympy-24213
   - pylint-dev__pylint-8898   # ... and pylint's highest-numbered one, chosen without its label
 diff:                # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16
-  model: anthropic/claude-sonnet-5.5   # through OpenRouter
+  model: z-ai/glm-5.4   # through OpenRouter, Z.ai's own endpoint
   effort: low
   max_tokens: 4000   # per call, thinking included
   max_probes: 4      # per call
@@ -28,3 +28,4 @@ docker: docker
 memory: 2g
 cpus: "2"
 cache: runs/cache
+remove_images: true  # after the last pair of an instance: the laptop has about 11 GB free

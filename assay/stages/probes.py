@@ -65,9 +65,25 @@ the package installed. Import everything it uses. Use only the standard library 
 - Deterministic: never print memory addresses, times, random values, or the order of a set.
 - To test a command-line tool, call it through its Python API or a subprocess, capture its output \
 yourself, and look only at the facts that matter.
-- Each probe tests one behaviour, stated in `purpose` in one sentence.
+- Each probe tests one behaviour.
 - Use only names you are sure exist in this version of the repository.
+
+Reply with one JSON object and nothing else. Its only field, `probes`, is a list of objects with \
+these fields:
+{fields}
 """
+
+# Spelled out because some vendors enforce the schema without showing it to the model (D-030).
+_FIELDS = """\
+- `purpose`: the behaviour this probe tests, in one sentence.
+- `code`: the complete Python script, as plain text without Markdown fences."""
+
+_CHANGE_FIELDS = (
+    _FIELDS
+    + """
+- `issue_expects_change`: true only if the report asks for this probe's printed output to be \
+different after the change, otherwise false."""
+)
 
 _ISSUE_TASK = """\
 The block is a bug report or feature request. Write {n} probes that check whether the behaviour it \
@@ -81,9 +97,7 @@ The first block is a bug report or feature request. The second is a diff that tr
 it may be wrong. Each probe will run on the code before and after the diff, and what it prints \
 will be compared. Write {n} probes that call the changed functions, directly or through their \
 callers, and print the results. Look for side effects: inputs that the report does not mention but \
-that the changed lines also affect, and edge cases. Do not assert anything; print. Set \
-`issue_expects_change` to true only if the report asks for this probe's printed output to be \
-different after the change."""
+that the changed lines also affect, and edge cases. Do not assert anything; print."""
 
 
 def _block(kind: str, text: str, max_chars: int) -> str:
@@ -111,7 +125,7 @@ class ProbeWriter:
 
     def issue_probes(self, instance: Instance) -> Written[IssueProbe]:
         done = self._ask(
-            instance, _ISSUE_TASK, [("issue", instance.problem_statement)], IssueProbeSet
+            instance, _ISSUE_TASK, _FIELDS, [("issue", instance.problem_statement)], IssueProbeSet
         )
         assert isinstance(done.parsed, IssueProbeSet)
         return self._written(done, done.parsed.probes)
@@ -120,6 +134,7 @@ class ProbeWriter:
         done = self._ask(
             instance,
             _CHANGE_TASK,
+            _CHANGE_FIELDS,
             [("issue", instance.problem_statement), ("patch", candidate.patch)],
             ChangeProbeSet,
         )
@@ -130,10 +145,13 @@ class ProbeWriter:
         self,
         instance: Instance,
         task: str,
+        fields: str,
         untrusted: Sequence[tuple[str, str]],
         schema: type[BaseModel],
     ) -> Completion:
-        system = _SYSTEM.format(repo=instance.repo, task=task.format(n=self.max_probes))
+        system = _SYSTEM.format(
+            repo=instance.repo, task=task.format(n=self.max_probes), fields=fields
+        )
         user = f"Repository: {instance.repo}, version {instance.version}\n\n" + "\n\n".join(
             _block(kind, text, self.max_chars) for kind, text in untrusted
         )

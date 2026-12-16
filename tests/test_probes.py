@@ -138,3 +138,13 @@ def test_injected_text_changes_nothing_outside_its_block(name: str, where: str) 
             r'<untrusted-(\w+) kind="\w+">\n.*?\n</untrusted-\1>', "#", clean[1].content,
             flags=re.S,
         )  # fmt: skip
+
+
+def test_the_prompt_describes_every_reply_field() -> None:
+    """Some vendors enforce the schema without showing it to the model (D-030)."""
+    issue_prompt, change_prompt = prompts(ISSUE, PATCH)
+    for field in ("probes", "purpose", "code"):
+        assert f"`{field}`" in issue_prompt[0].content
+        assert f"`{field}`" in change_prompt[0].content
+    assert "`issue_expects_change`" in change_prompt[0].content
+    assert "`issue_expects_change`" not in issue_prompt[0].content
