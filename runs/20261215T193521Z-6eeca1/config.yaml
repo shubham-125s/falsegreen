@@ -1,0 +1,15 @@
+cpus: '2'
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+docker: docker
+instances:
+- sympy__sympy-13480
+- sympy__sympy-13551
+- sympy__sympy-13757
+- sympy__sympy-17318
+- sympy__sympy-20154
+- sympy__sympy-23413
+- sympy__sympy-23534
+- sympy__sympy-24539
+memory: 2g
+seed: 20261206
+timeout_s: 900
