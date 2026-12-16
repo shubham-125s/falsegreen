@@ -1,0 +1,11 @@
+{
+  "instances": 51,
+  "pairs": 149,
+  "verdicts": {
+    "reject": 0,
+    "review": 0,
+    "trust": 149
+  },
+  "verifier": "b0",
+  "wrong": 8
+}
