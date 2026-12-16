@@ -3,7 +3,7 @@
 stages: [diff]
 diff:                # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16
   model: global.moonshotai.kimi-k3.1   # on Amazon Bedrock (D-033)
-  max_usd: 4.6       # for one run; can only lower the limit in config/budget.yaml
+  max_usd: 3.0       # second probe run; the first had 4.6 (D-038). Can only lower config/budget.yaml
   effort: low
   max_tokens: 4000   # per call, thinking included
   max_probes: 4      # per call
