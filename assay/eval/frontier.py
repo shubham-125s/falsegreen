@@ -25,15 +25,15 @@ Point = tuple[float, float]  # dollars per verdict, accuracy
 
 def plot(ylabel: str, systems: dict[str, Point], curve: Sequence[Point]) -> str:
     """Systems as labelled dots, the cascade's curve as a line; y runs from 0 to 1."""
-    left, top, w, h = 60, 30, 440, 300
+    left, top, w, h = 60, 30, 440, 520
     xmax = max(x for x, _ in [*systems.values(), *curve]) * 1.05 or 1.0
 
     def at(p: Point) -> Point:
         return left + p[0] / xmax * w, top + (1 - p[1]) * h
 
     out = [
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 390" width="680" height="390" '
-        'font-family="sans-serif" font-size="12"><rect width="680" height="390" fill="#fff"/>',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 610" width="680" height="610" '
+        'font-family="sans-serif" font-size="12"><rect width="680" height="610" fill="#fff"/>',
         f'<rect x="{left}" y="{top}" width="{w}" height="{h}" fill="none" stroke="#888"/>',
         f'<text x="{left + w / 2}" y="{top + h + 40}" text-anchor="middle">model dollars per '
         f"verdict</text>",
@@ -52,15 +52,23 @@ def plot(ylabel: str, systems: dict[str, Point], curve: Sequence[Point]) -> str:
     names: dict[Point, list[str]] = {}
     for name, p in systems.items():
         names.setdefault(p, []).append(name)
-    last: dict[int, float] = {}  # lowest label so far per column, so labels do not overlap
-    for (x, y), who in sorted((at(p), who) for p, who in names.items()):
-        column = round(x / 120)
-        label_y = max(y + 4, last.get(column, -99.0) + 13)
-        last[column] = label_y
-        out += [
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="#c2410c"/>',
-            f'<text x="{x + 8:.1f}" y="{label_y:.1f}">{escape(", ".join(who))}</text>',
-        ]
+    dots = sorted((at(p), ", ".join(who)) for p, who in names.items())
+    out += [f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="#c2410c"/>' for (x, y), _ in dots]
+    boxes = [(x - 5, y - 5, x + 5, y + 5) for (x, y), _ in dots]  # no label may cover these
+    for (x, y), text in dots:
+        for step in range(40):  # right of the dot, else ever further above or below it
+            base = y + 4 + (step + 1) // 2 * 7 * (-1 if step % 2 else 1)
+            box = (x + 7, base - 10, x + 9 + 6.5 * len(text), base + 2)
+            if base > top + h - 2 and base != y + 4:
+                continue  # would run into the axis
+            if not any(
+                box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in boxes
+            ):
+                break
+        boxes.append(box)
+        if base != y + 4:
+            out.append(f'<path d="M{x:.1f} {y:.1f}L{x + 7:.1f} {base - 4:.1f}" stroke="#c2410c"/>')
+        out.append(f'<text x="{x + 8:.1f}" y="{base:.1f}">{escape(text)}</text>')
     return "\n".join([*out, "</svg>"]) + "\n"
 
 

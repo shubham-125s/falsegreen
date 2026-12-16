@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ import pytest
 from assay.eval import bootstrap as bs
 from assay.eval import run as er
 from assay.eval.fit_router import cascade_scores, escalate_at, verdict_thresholds
-from assay.eval.frontier import frontier
+from assay.eval.frontier import frontier, plot
 from assay.eval.judge_run import judge_all
 from assay.eval.verifiers import (
     Cascade,
@@ -182,3 +184,22 @@ def test_frontier_ends_at_the_two_pure_systems(tmp_path: Path) -> None:
     text = (tmp_path / "report" / "frontier.md").read_text("utf-8")
     assert "| 0.0% | 0.0000 | 0.000 |" in text and "| 100.0% | 0.0300 | 1.000 | 1.000 |" in text
     assert "stages12_judge" in (tmp_path / "report" / "frontier_recall.svg").read_text("utf-8")
+
+
+def test_labels_keep_the_order_of_their_dots_and_do_not_overlap() -> None:
+    # the PR-AUC values of the first dev frontier, where two labels were once swapped
+    dots = {
+        "b0": (0.0, 0.054), "stages12": (0.0, 0.092), "stage1": (0.0, 0.174),
+        "cascade": (0.006, 0.122), "b1": (0.0152, 0.144), "stages12_judge": (0.0153, 0.145),
+        "stage5": (0.0153, 0.356), "far": (0.061, 0.1),
+    }  # fmt: skip
+    svg = plot("PR-AUC", dots, [(0.0, 0.1), (0.015, 0.1)])
+    found = re.findall(r'<text x="([\d.]+)" y="([\d.]+)">([^<]+)</text>', svg)
+    at = {name: (float(x), float(y)) for x, y, name in found}
+    assert set(at) == set(dots)
+    assert at["stage1"][1] < at["stages12"][1] < at["b0"][1]  # higher value, higher label
+    assert at["stage5"][1] < min(at["b1"][1], at["stages12_judge"][1]) - 50
+    for a, b in itertools.combinations(at, 2):
+        (x0, y0), (x1, y1) = sorted((at[a], at[b]))
+        first = a if at[a] == (x0, y0) else b
+        assert abs(y0 - y1) >= 11 or x1 - x0 >= 6 * len(first), (a, b)
