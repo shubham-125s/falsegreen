@@ -1,0 +1,11 @@
+{
+  "instances": 51,
+  "pairs": 149,
+  "verdicts": {
+    "reject": 0,
+    "review": 149,
+    "trust": 0
+  },
+  "verifier": "stages12_consensus",
+  "wrong": 8
+}
