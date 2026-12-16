@@ -181,3 +181,10 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - The import scan for stages would not catch a stage that opens the label file by path. None does.
   - `fit_combiner.main` and `overlap.main` have no test of their own; the reviewer reproduced their outputs.
   - The largest strength in the grid (300) is chosen in some folds, so the best value may lie outside it. Not retuned.
+
+## D-028 M5 stage 3: implementation choices (before the pilot)
+- Other patches for the consensus vote come from all S3-hosted entries, drawn blind to their official result (`assay/eval/peers.py`). The M2 pool holds only `resolved` patches, and that flag comes from the hidden tests. Entries from one agent family are not really independent voters; this is a limit of signal B.
+- Prompt injection: untrusted text sits in blocks tagged with a hash of their content, the model has no tools, the reply schema has no field for an opinion, and probes run only in the sandbox. The offline tests (7 texts, each in the issue and in the patch) show that the prompt outside the block does not change. They do not show how the real model reacts; that needs paid calls and is part of the pilot.
+- Issue and change probes run in separate containers, so that the issue probes' runs on base and on other patches are shared between the candidates of an instance, and between ablations.
+- The gateway handles one call at a time: parallel calls could otherwise pass the budget check together. A cached reply reports its original cost, and the eval runner charges that to the verdict.
+- A truncated or refused model reply is "no evidence" for that pair (`stages: null` with a reason), is billed, and is tried again on a rerun. The pilot shows how often this happens; decide then whether 4,000 output tokens are enough.

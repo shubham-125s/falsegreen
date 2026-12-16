@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M4 complete on branch `m4`; M5 is next
-**Last session:** 2026-12-16, M4 closed on branch `m4`
+**Current milestone:** M5 in progress on branch `m5`; M4 is merged to `main`
+**Last session:** 2026-12-16, M5 steps 1-4 (stage 3 code, no model call yet)
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -38,7 +38,11 @@
 - M4 review: independent reviewer subagent; criteria met, no leakage, nothing blocking. Fixes in `f8a05a8`; open items in D-027.
 
 ## In progress
-- Nothing. M5 has not been started.
+- M5, stage 3 (D-028; plan approved by the human: Sonnet 5.5, pilot of at most $2, other patches drawn regardless of outcome):
+  - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies. Other patches for all labelled dev pairs are downloaded.
+  - Not run: any model call, and any probe in a real container (Docker was not running; the probe script was tested with local bash and Python).
+  - Next: pilot with `config/diff_pilot.yaml` (needs `ANTHROPIC_API_KEY` in `.env` and Docker), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
+  - Still to build: registry entries for the stage 3 verifiers (they need a fitted combiner).
 
 ## Blocked / questions for the human
 - Before M7: is the sample large enough? Dev has 8 wrong patches from 5 instances, and every interval is too wide to decide anything. If the test split is similar, H1 will most likely end "inconclusive". Options: accept that, raise K (more patches per instance), or add repositories. Any change must be logged as a deviation before the test run.
@@ -59,7 +63,7 @@ EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this bu
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. `/start` (M5). The stage 1-2 combiner is the baseline that stage 3 must improve (H2).
+1. Continue M5 with the pilot (see In progress). The stage 1-2 combiner is the baseline that stage 3 must improve (H2).
 2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
 3. The laptop's cache (`runs/cache/`, 783 results, including every stage 2 run on dev) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
 
