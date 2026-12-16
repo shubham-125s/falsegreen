@@ -7,11 +7,15 @@ import json
 import math
 import re
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
+import yaml
 
 from assay.eval import bootstrap as bs
 from assay.eval import run as er
+from assay.eval import verifiers as vf
+from assay.eval.compare import cost_share
 from assay.eval.fit_router import cascade_scores, escalate_at, verdict_thresholds
 from assay.eval.frontier import frontier, plot
 from assay.eval.judge_agreement import agreement, spearman
@@ -26,6 +30,8 @@ from assay.eval.verifiers import (
     run_in_order,
 )
 from assay.llm.fake import FakeLLM
+from assay.llm.gateway import Gateway
+from assay.sandbox.docker import RunResult
 from assay.stages.base import Stage, StageContext, StageResult
 from assay.stages.combine import CrossFit, Logistic
 from assay.stages.judge import JudgeStage, log_odds
@@ -108,7 +114,7 @@ def test_the_judge_is_asked_only_above_the_escalation_threshold() -> None:
     llm = FakeLLM([reply(0.99)])
     cheap = verifier("stages12", [Suite()], {"suite.f": 0.0})  # P = 0.5
     full = verifier("f", [Suite(), JudgeStage(llm, "m")], {"suite.f": 0.0, "judge.log_odds": 1.0})
-    kw = {"t_trust": 0.2, "t_reject": 0.9, "commit": "c", "run": "r"}
+    kw = {"t_trust": 0.2, "t_reject": 0.9, "commit": "c", "run": "r", "combiner_run": "m"}
     settled = Cascade(cheap, full, Router(escalate_at=0.51, **kw)).predict(PAIR)
     assert (settled.p_wrong, settled.verdict, len(llm.calls)) == (0.5, "review", 0)
     asked = Cascade(cheap, full, Router(escalate_at=0.5, **kw)).predict(PAIR)
@@ -117,7 +123,7 @@ def test_the_judge_is_asked_only_above_the_escalation_threshold() -> None:
 
 
 def test_verdicts_at_the_thresholds() -> None:
-    r = Router(escalate_at=0, t_trust=0.2, t_reject=0.6, commit="c", run="r")
+    r = Router(escalate_at=0, t_trust=0.2, t_reject=0.6, commit="c", run="r", combiner_run="m")
     assert [r.verdict(p) for p in (0.19, 0.2, 0.59, 0.6)] == ["trust", "review", "review", "reject"]
     same = r.model_copy(update={"t_trust": 0.6})
     assert [same.verdict(p) for p in (0.59, 0.6)] == ["trust", "reject"]
@@ -181,6 +187,7 @@ def test_frontier_ends_at_the_two_pure_systems(tmp_path: Path) -> None:
         runs[v.name] = tmp_path / v.name
         er.run_eval(CFG, v, labels, load_pair, runs[v.name], tmp_path / "ledger")
     stats = frontier(runs, CFG, tmp_path / "report")
+    assert cost_share(runs["b1"], runs["stages12_judge"]) == pytest.approx(1.5)
     assert stats["b1"] == {"recall": 1.0, "pr_auc": 1.0, "usd": pytest.approx(0.02)}
     text = (tmp_path / "report" / "frontier.md").read_text("utf-8")
     assert "| 0.0% | 0.0000 | 0.000 |" in text and "| 100.0% | 0.0300 | 1.000 | 1.000 |" in text
@@ -216,3 +223,62 @@ def test_agreement_counts_pairs_on_different_sides_and_compares_ranks() -> None:
     assert got["disagreements"] == [["i", "2", 0.2, 0.6]]
     assert spearman([1, 2, 3, 4], [1, 3, 2, 4]) == pytest.approx(0.8)
     assert spearman([1, 1, 2], [3, 3, 1]) == pytest.approx(-1.0)  # ties share a rank
+
+
+def test_only_escalated_pairs_cost_money() -> None:
+    class Priced:
+        name = "judge"
+
+        def run(self, instance: object, candidate: object, context: StageContext) -> StageResult:
+            return StageResult(
+                score=0.9, features={"log_odds": 2.0}, seconds=0, evidence=[], usd=0.02,
+                replayed_usd=0.02,
+            )  # fmt: skip
+
+    cheap = verifier("stages12", [Suite()], {"suite.f": 0.0})
+    full = verifier("f", [Suite(), Priced()], {"suite.f": 0.0, "judge.log_odds": 1.0})
+    for at, usd in ((0.5, 0.02), (0.51, 0.0)):
+        r = Router(escalate_at=at, t_trust=0, t_reject=1, commit="c", run="r", combiner_run="m")
+        assert Cascade(cheap, full, r).predict(PAIR).replayed_dollars == usd
+
+
+def test_the_judge_counts_container_time_once_when_it_ran_now() -> None:
+    class Box:
+        run_seconds: ClassVar[list[float]] = []
+
+        def run(self, image: str, script: str, timeout_s: int) -> RunResult:
+            raise AssertionError
+
+    class RunsNow(Suite):
+        def run(self, instance: object, candidate: object, context: StageContext) -> StageResult:
+            Box.run_seconds.append(3.0)
+            return super().run(instance, candidate, context)
+
+    stages: list[Stage] = [RunsNow(), JudgeStage(FakeLLM([reply(0.3)]), "m")]
+    assert (
+        JudgeVerifier("s", stages, StageContext(sandbox=Box())).predict(PAIR).replayed_seconds == 0
+    )
+
+
+def test_the_frozen_router_is_the_one_its_run_produced_and_fits_the_models(tmp_path: Path) -> None:
+    router = vf.load_router()
+    saved = yaml.safe_load((Path(router.run) / "outputs" / "router.yaml").read_text("utf-8"))
+    assert router == Router.model_validate(saved)
+    other = tmp_path / "m.yaml"
+    other.write_text("combiner_run: runs/another", "utf-8")
+    with pytest.raises(ValueError, match="runs/another"):
+        vf.load_router(models=other)
+
+
+def test_scoring_never_pays_the_judge(monkeypatch: pytest.MonkeyPatch) -> None:
+    limits: list[float | None] = []
+    real = vf.capped_gateway
+
+    def spy(run_id: str, max_usd: float | None) -> Gateway:
+        limits.append(max_usd)
+        return real(run_id, max_usd)
+
+    monkeypatch.setattr(vf, "capped_gateway", spy)
+    vf.REGISTRY["b1"]()
+    vf.stages_verifier("stages12_judge")
+    assert limits == [0, 0]

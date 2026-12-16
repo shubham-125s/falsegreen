@@ -8,7 +8,7 @@ import anthropic
 import pytest
 
 from assay.llm.gateway import Gateway, Message, ProviderReply
-from assay.llm.routing import RoutingProvider, bedrock_client
+from assay.llm.routing import RoutingProvider, bedrock_client, route
 
 REPO_CONFIG = Path(__file__).resolve().parents[1] / "config"
 MSGS = [Message(role="user", content="hi")]
@@ -29,6 +29,7 @@ def test_the_model_name_decides_the_route(tmp_path: Path) -> None:
         "r", provider=routed, config_dir=REPO_CONFIG,
         ledger_path=tmp_path / "ledger", cache_dir=tmp_path / "cache",
     )  # fmt: skip
+    assert route("zai.glm-5") == route("global.moonshotai.kimi-k3.1") == "converse"
     models = ("claude-sonnet-5-5", "anthropic.claude-sonnet-5-5")
     assert [gw.complete(MSGS, m).text for m in models] == ["direct", "aws"]
 

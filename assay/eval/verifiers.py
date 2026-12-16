@@ -87,6 +87,12 @@ def run_in_order(
     return got
 
 
+def _executed(context: StageContext) -> float:
+    """Container seconds run (not replayed) so far; the eval runner's clock has these."""
+    seconds: list[float] = getattr(context.sandbox, "run_seconds", [])
+    return sum(seconds)
+
+
 class StagesVerifier:
     """Runs the stages and turns their features into P(wrong).
 
@@ -98,15 +104,10 @@ class StagesVerifier:
     ) -> None:
         self.name, self.stages, self.context, self.combiner = name, stages, context, combiner
 
-    def _executed(self) -> float:
-        """Container seconds run (not replayed) so far; the eval runner's clock has these."""
-        seconds: list[float] = getattr(self.context.sandbox, "run_seconds", [])
-        return sum(seconds)
-
     def predict(self, pair: Pair) -> Prediction:
-        before = self._executed()
+        before = _executed(self.context)
         got = run_in_order(self.stages, pair, self.context)
-        executed = self._executed() - before
+        executed = _executed(self.context) - before
         x = {f"{n}.{f}": v for n, r in got.items() for f, v in r.features.items()}
         return Prediction(
             instance_id=pair.instance.instance_id,
@@ -126,13 +127,15 @@ class JudgeVerifier:
         self.name, self.stages, self.context = name, stages, context
 
     def predict(self, pair: Pair) -> Prediction:
+        before = _executed(self.context)
         got = run_in_order(self.stages, pair, self.context)
+        executed = _executed(self.context) - before
         return Prediction(
             instance_id=pair.instance.instance_id,
             submitter=pair.candidate.submitter,
             p_wrong=got["judge"].score,
             verdict="review",
-            replayed_seconds=sum(r.seconds for r in got.values()),
+            replayed_seconds=max(0.0, sum(r.seconds for r in got.values()) - executed),
             replayed_dollars=got["judge"].replayed_usd,
         )
 
@@ -146,6 +149,7 @@ class Router(BaseModel):
     t_reject: float
     commit: str
     run: str
+    combiner_run: str  # the models whose scores the thresholds were fitted on
 
     def verdict(self, p: float) -> Verdict:
         if p >= self.t_reject:
@@ -284,12 +288,19 @@ def stage5() -> Verifier:
     return JudgeVerifier("stage5", v.stages, v.context)
 
 
-def cascade(router: Path = Path("config/router.yaml")) -> Verifier:
-    return Cascade(
-        stages_verifier("stages12"),
-        stages_verifier("stages12_judge"),
-        Router.model_validate(yaml.safe_load(router.read_text("utf-8"))),
-    )
+def load_router(
+    path: Path = Path("config/router.yaml"), models: Path = Path("config/verifier_stages.yaml")
+) -> Router:
+    router = Router.model_validate(yaml.safe_load(path.read_text("utf-8")))
+    used = yaml.safe_load(models.read_text("utf-8"))["combiner_run"]
+    if router.combiner_run != used:
+        raise ValueError(f"{path} was fitted on {router.combiner_run}, but the models are {used}")
+    return router
+
+
+def cascade() -> Verifier:
+    router = load_router()
+    return Cascade(stages_verifier("stages12"), stages_verifier("stages12_judge"), router)
 
 
 REGISTRY: dict[str, Callable[[], Verifier]] = {

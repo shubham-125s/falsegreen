@@ -47,6 +47,11 @@ def load_run(run: Path) -> tuple[list[tuple[str, str, int]], list[float], list[f
     return keys, [p[k[0], k[1]][0] for k in keys], [p[k[0], k[1]][1] for k in keys]
 
 
+def cost_share(base: Path, other: Path) -> float:
+    """Mean model dollars per verdict of `other`, as a share of `base`'s."""
+    return m.per_verdict(load_run(other)[2]) / m.per_verdict(load_run(base)[2])
+
+
 def compare(
     base: Path, other: Path, cfg: dict[str, Any], primary: bool
 ) -> tuple[dict[str, bs.Interval], bs.Interval]:
@@ -121,9 +126,8 @@ def main(argv: Sequence[str]) -> Path:
             name, margin = about
             d = got["PR-AUC"]
             if name == "H3":
-                cost, cost0 = (m.per_verdict(load_run(x)[2]) for x in (r, base))
-                summary["cost_share"] = cost / cost0
-                rule = bs.decide_cheaper(d.lo, d.hi, margin, cost / cost0)
+                summary["cost_share"] = share = cost_share(base, r)
+                rule = bs.decide_cheaper(d.lo, d.hi, margin, share)
             else:
                 rule = bs.decide(d.point, d.lo, d.hi, margin)
             summary[f"{name.lower()}_rule_applied_to_dev"] = rule

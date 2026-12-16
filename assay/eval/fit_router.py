@@ -70,6 +70,7 @@ def main(config_path: Path) -> None:
         "t_reject": t_reject,
         "commit": commit,
         "run": run_dir.as_posix(),
+        "combiner_run": cfg["combiner_run"],
     }
     (run_dir / "outputs" / "router.yaml").write_text(yaml.safe_dump(router), "utf-8")
     write_summary(run_dir, {
