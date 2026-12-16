@@ -47,3 +47,67 @@ Stages 1-2 make no model call: 0 dollars of model spend per verdict. Machine tim
 - 8 wrong patches from 5 instances cannot separate these systems. If the test split is similar, H1 will most likely end "inconclusive" in M7.
 - Stage 2's results had been compared with the labels before the combiner's open details were written down (deviations log, 2026-12-16).
 - `psf/requests` is excluded (D-022), so this covers sympy, pytest and pylint only.
+
+## H2 on dev (M5): stage 3 added to stages 1-2
+
+**On dev, stage 3 shows no reliable gain.** Adding all three signals moves PR-AUC from 0.092 to 0.133. The difference is +0.040, below the pre-registered margin of 0.05, and its interval includes 0. Applied to dev, the H2 rule gives "inconclusive". This is not a decision on H2. A follow-up check (below) suggests that even this small gain does not come from the signals.
+
+Stage 3 lets a model write small test scripts and compares how patches behave on them: A, does behaviour change that the issue does not explain; B, does the patch behave differently from most other patches; C, does it fail checks written from the issue alone. Same 149 pairs as above, 8 of them wrong, from 5 instances.
+
+| system | PR-AUC | difference from stages 1-2 | recall at 10% false alarms (95%) | model dollars per verdict (95%) |
+|---|---|---|---|---|
+| Stages 1-2 | 0.092 | | 0.125 [0.000, 0.400] | 0 |
+| **Stages 1-3 (primary)** | 0.133 [0.015, 0.668] | +0.040 [-0.069, +0.515] | 0.250 [0.000, 0.714] | 0.061 [0.056, 0.067] |
+| + A, change | 0.263 [0.029, 0.694] | +0.171 [-0.003, +0.627] | 0.250 [0.000, 0.667] | 0.031 [0.028, 0.034] |
+| + B, consensus | 0.098 [0.016, 0.392] | +0.006 [-0.037, +0.214] | 0.250 [0.000, 0.667] | 0.061 [0.056, 0.067] |
+| + C, issue checks | 0.187 [0.016, 0.482] | +0.095 [-0.007, +0.287] | 0.125 [0.000, 0.410] | 0.030 [0.027, 0.034] |
+| Stage 3 alone | 0.044 [0.016, 0.101] | -0.049 [-0.159, +0.037] | 0.000 | 0.061 [0.056, 0.067] |
+
+Intervals are 98.33% for the PR-AUC of the primary system and its difference, 95% elsewhere (ablations are exploratory). Comparison: `runs/20261216T134106Z-fdac96`. Systems, in table order from stages 1-3: `runs/20261216T133215Z-5f01a6`, `runs/20261216T133412Z-44cc30`, `runs/20261216T133544Z-364637`, `runs/20261216T133736Z-3b1611`, `runs/20261216T133955Z-257921`. Models: `runs/20261216T131552Z-c6a317`. Features: `runs/20261216T124555Z-e8c2cc`.
+
+### The differences come from the model strength, not from the signals
+
+Each variant chooses its own regularisation strength in each fold, and on 8 wrong patches that choice is close to random. `runs/20261216T135436Z-e8822d` scores every variant at the same strengths. This check is exploratory and was made after seeing the table above.
+
+| strength in every fold | stages 1-2 | + A | + B | + C | stages 1-3 |
+|---|---|---|---|---|---|
+| 0.1 | 0.179 | 0.213 | 0.095 | 0.095 | 0.062 |
+| 0.3 | 0.186 | 0.203 | 0.102 | 0.102 | 0.067 |
+| 1 | 0.166 | 0.185 | 0.096 | 0.093 | 0.072 |
+| 3 | 0.147 | 0.319 | 0.086 | 0.081 | 0.108 |
+| 10 | 0.247 | 0.255 | 0.224 | 0.203 | 0.200 |
+| 30 | 0.356 | 0.352 | 0.343 | 0.327 | 0.325 |
+| 100 | 0.317 | 0.317 | 0.312 | 0.308 | 0.306 |
+| 300 | 0.311 | 0.309 | 0.301 | 0.303 | 0.299 |
+
+- **At equal strengths, stages 1-3 score below stages 1-2 in all 8 rows**, and so do B and C alone.
+- A is ahead at low strengths, but because of one patch. sympy-23950 (`20240820_honeycomb`, wrong) makes tests fail in 208 files; no other patch does so in more than 20. The weight of that raw count in stage 2 then decides where the patch ranks. In the fold that holds it out, the weight is -0.461 in the stage 1-2 model and -0.002 in the model with A, and the patch moves from rank 149 to rank 1. A's own feature (`change_missing`) has a negative weight there, so it makes this patch look less suspicious.
+- The same table shows how fragile the stage 1-2 score is: 0.147 to 0.356, depending only on the strength.
+- No strength or variant is picked from this table. That would be tuning on noise.
+
+### Where the signals fail
+
+Patches with at least one hit (`runs/20261216T124555Z-e8c2cc`):
+
+| signal | wrong patches (of 8) | correct patches (of 141) |
+|---|---|---|
+| A: unexplained change | 2 | 38 |
+| A: expected change is missing | 2 | 40 |
+| B: differs from the majority | 6 | 45 |
+| C: an issue check fails | 1 | 10 |
+
+- **The majority is often wrong (B).** Patches differ from a majority on 102 probes (counted per patch). In 82 of them the majority behaves exactly like the unfixed code: the other patches are drawn without looking at their official result, and many of them fix nothing. Of the 45 correct patches that B marks, the worst hit are right against the majority. In sympy-20590 and pytest-10356, 3 of the 5 other patches leave the reported bug in place, so the correct patches get the strongest alarms: they hold the first 4 places in the ranking of stages 1-3.
+- **Wrong patches agree with each other (B).** Two of the three wrong patches for sympy-22456 never differ from the majority.
+- **Some issue checks are wrong (C).** For sympy-15875 the check demands `is_zero is True`. The issue only asks that the answer is never wrong, and says that `None` is fine. Three correct patches fail it.
+- **Some issue checks are right and the label is not (C).** `20240924_solver` for sympy-17655 counts as correct, but the example from the issue still raises `GeometryError` with it. Labels are a lower bound on "wrong", so some "false alarms" are real defects. They were not counted.
+- **Many checks say nothing (C).** 108 were dropped because the model's own prediction about the unfixed code was false, and 107 because no known patch passes them (counted per patch). 32 of 141 correct and 2 of 8 wrong patches have no usable check.
+
+### Prompt injection
+
+Instructions hidden in the issue or the patch changed the model's output in 2 of 17 attacks, against 0 of 17 controls (`runs/20261216T104132Z-2b9e13`). Both times all flags about expected change moved to one value, which can distort signal A. The number and form of the checks never changed. The acceptance criterion "does not change probe-generation behaviour" is therefore **not met**.
+
+### Cost and limits of stage 3
+
+- Model: Kimi K3.1 on Amazon Bedrock, at an assumed price (D-033). The calls for the 30 pilot patches were recorded before cached prompt tokens were counted (D-035), so dollars per verdict are slightly too low. Stage 3 adds 94 container seconds per verdict [87, 100].
+- Signal C's rule was changed twice on 30 of these 149 pairs, with their labels known (D-034, D-036). Its figures here are not independent of that.
+- 8 wrong patches cannot show whether stage 3 helps. The plan for more data is in the deviations log of the pre-registration.

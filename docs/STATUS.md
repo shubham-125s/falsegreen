@@ -43,8 +43,9 @@
   - Model: Kimi K3.1 on Amazon Bedrock, after the Claude models turned out not to be available to the human's AWS account (D-032, D-033). AWS access: profile `falsegreen`.
   - Pilot result (D-034): everything runs, but signal C is misled by wrong issue checks, and 2 of 17 injection attacks shifted the model's flags.
   - Signal C missed its go/no-go mark once (D-036), then met it after the second rule: 0 of 26 correct patches have a failing check (limit 3), but also 0 of 4 wrong ones (D-037).
-  - Running: the full dev run (`config/diff_dev.yaml`). Its checks are written in two probe runs, because the first cap was too low (D-038).
-  - Next: containers on EC2, stage 3 verifiers in the registry, five ablations, failure cases, H2 text in `docs/RESULTS.md`, review, `/wrap`.
+  - Full dev run, ablations, failure cases and H2 text: done (`docs/RESULTS.md`, D-039). H2 on dev reads "inconclusive"; at equal model strengths stage 3 does not help.
+  - Acceptance: ablation table with CIs and cost **met**; honest H2 verdict **met**; prompt injection **not met** (2 of 17 attacks shifted the expected-change flags, D-034).
+  - Next: independent review, then `/wrap`.
 - More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
 
 ## Blocked / questions for the human
@@ -52,7 +53,7 @@
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
-LLM spend: $1.74 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably up to $0.35 too low, because cached prompt tokens were not counted until D-035. EC2 for the M5 pilot: 14 minutes of one `c6i.4xlarge`.
+LLM spend: $7.28 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably up to $0.35 too low, because cached prompt tokens were not counted until D-035. EC2 for the M5 pilot: 14 minutes of one `c6i.4xlarge`.
 EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations

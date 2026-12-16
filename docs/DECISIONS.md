@@ -260,3 +260,14 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - **Cost, rough:** 55 to 60 hours of a `c6i.4xlarge` (about $40), including stage 2 and 3 on the old test instances, and about $34 of Kimi K3.1 at $0.043 per call. That is more than the AWS credits left ($44.33 as shown by AWS), so funding is open.
 - **Kimi's cost per call was underestimated.** The full dev probe run `runs/20261216T120454Z-2c4be5` costs about $0.043 per call, so its 160 new calls do not fit the $4.60 cap. One call was also refused by the per-instance limit of $0.25. The human approved up to $3 more, in a second run; `config/budget.yaml` is unchanged.
 - The probe run before it (`runs/20261216T114941Z-682416`) failed on all 160 new calls because exported login credentials had expired; it cost nothing. The client now refreshes the login itself (`botocore[crt]`).
+
+## D-039 M5 full dev run and what the ablation means
+- Probes: `runs/20261216T120454Z-2c4be5` (stopped at its cap of $4.60) and `runs/20261216T122127Z-e37bff` (all 200 sets, $0.67 for the rest). Containers: `runs/20261216T124555Z-e8c2cc`, 149 of 149 ok, no probe or container timed out.
+- **Machines.** The full run used an EC2 Spot `c5.4xlarge`, the pilot a `c6i.4xlarge`. A first Spot instance was taken back by AWS after 8 minutes and its results were lost; the launch script now saves finished results every minute and resumes.
+- The three stage 1-2 models refitted with the new code are identical to those of M4.
+- **Result:** H2's rule on dev reads "inconclusive" (+0.040 [-0.069, +0.515]). `assay/eval/stage3_checks.py` shows that at equal strengths stage 3 lowers the score, and that the gain of signal A is one outlier in a stage 2 feature. The primary system stays stages 1-3 as pre-registered.
+- **Proposed, not done.** Each needs an entry in the pre-registration log before any label of the new instances is seen:
+  - `suite.files_with_new_failures` as a logarithm, like `suite.log_new_failures`, so that one patch cannot decide a model.
+  - Signal B ignores votes that equal the behaviour of the unfixed code on issue checks, or needs a majority among patches that changed something.
+  - `issue_expects_change` judged in a separate call that does not see the patch, against the injection effect (D-034).
+- These come from looking at dev labels. They can only be judged on the new data, not on these 149 pairs.
