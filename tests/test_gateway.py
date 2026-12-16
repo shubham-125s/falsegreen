@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +20,7 @@ from assay.llm.gateway import (
     LLMError,
     Message,
     ModelPrice,
+    ProviderReply,
 )
 from tests.conftest import CALL_COST, GatewayFactory, ScriptedProvider
 
@@ -234,3 +237,32 @@ def test_anthropic_provider_maps_request_and_reply() -> None:
     assert stub.kwargs["output_config"]["effort"] == "low"
     assert stub.kwargs["output_config"]["format"]["type"] == "json_schema"
     assert (reply.text, reply.input_tokens, reply.output_tokens) == ('{"verdict": "reject"}', 11, 7)
+
+
+def test_a_cached_reply_still_tells_what_the_call_cost(make_gateway: GatewayFactory) -> None:
+    gateway, _ = make_gateway()
+    first, second = gateway.complete(MSGS, "m"), gateway.complete(MSGS, "m")
+    assert first.list_cost_usd == pytest.approx(CALL_COST)
+    assert second.cost_usd == 0.0 and second.list_cost_usd == pytest.approx(CALL_COST)
+
+
+def test_parallel_calls_cannot_overspend_together(make_gateway: GatewayFactory) -> None:
+    class Slow(ScriptedProvider):
+        def send(self, **kw: Any) -> ProviderReply:
+            time.sleep(0.1)
+            return super().send(**kw)
+
+    # room for one worst case (about $0.0021), not for two
+    budget = Budget(total_usd=0.0022, per_run_usd=5, per_instance_usd=5)
+    gateway, provider = make_gateway(budget, Slow())
+
+    def call(i: int) -> bool:
+        try:
+            gateway.complete([Message(role="user", content=f"q{i}")], "m", max_tokens=1000)
+        except BudgetExceeded:
+            return False
+        return True
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(call, range(2))) == [False, True]
+    assert len(provider.calls) == 1

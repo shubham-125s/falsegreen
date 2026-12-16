@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -41,7 +42,8 @@ class Completion(BaseModel):
     model: str
     input_tokens: int
     output_tokens: int
-    cost_usd: float
+    cost_usd: float  # spent by this call: 0 if cached
+    list_cost_usd: float = 0.0  # what the call costs, or cost when its reply was cached
     cached: bool
     stop_reason: str | None
 
@@ -179,6 +181,7 @@ class Gateway:
         self.prices = dict(prices)
         self.ledger_path = ledger_path
         self.cache_dir = cache_dir
+        self._lock = threading.Lock()
 
     @classmethod
     def from_config(
@@ -217,13 +220,27 @@ class Gateway:
         price = self.prices.get(model)
         if price is None:
             raise LLMError(f"no price for model {model!r} in config/models.yaml; refusing to call")
+        # One call at a time: otherwise parallel calls pass the budget check together.
+        with self._lock:
+            return self._complete(messages, model, price, schema, max_tokens, effort, instance_id)
+
+    def _complete(
+        self,
+        messages: Sequence[Message],
+        model: str,
+        price: ModelPrice,
+        schema: type[BaseModel] | None,
+        max_tokens: int,
+        effort: Effort | None,
+        instance_id: str | None,
+    ) -> Completion:
         key = _cache_key(model, messages, schema, max_tokens, effort)
 
         cache_file = self.cache_dir / f"{key}.json"
         if cache_file.exists():
             reply = ProviderReply.model_validate_json(cache_file.read_text(encoding="utf-8"))
             self._log(reply, 0.0, cached=True, key=key, instance_id=instance_id)
-            return _finish(reply, schema, 0.0, cached=True)
+            return _finish(reply, schema, price, cached=True)
 
         # Worst case: the prompt estimate plus every allowed output token (thinking included).
         worst_case = price.cost(_estimate_input_tokens(messages, schema), max_tokens)
@@ -234,7 +251,7 @@ class Gateway:
         cost = price.cost(reply.input_tokens, reply.output_tokens)
         # Bill before validating, so a reply that fails validation is still accounted for.
         self._log(reply, cost, cached=False, key=key, instance_id=instance_id)
-        completion = _finish(reply, schema, cost, cached=False)
+        completion = _finish(reply, schema, price, cached=False)
         if reply.stop_reason == "end_turn":  # never cache refusals or truncated replies
             self.cache_dir.mkdir(parents=True, exist_ok=True)
             tmp = cache_file.with_suffix(".tmp")
@@ -288,20 +305,22 @@ class Gateway:
 
 
 def _finish(
-    reply: ProviderReply, schema: type[BaseModel] | None, cost: float, *, cached: bool
+    reply: ProviderReply, schema: type[BaseModel] | None, price: ModelPrice, *, cached: bool
 ) -> Completion:
     parsed = None
     if schema is not None:
         if reply.stop_reason != "end_turn":
             raise LLMError(f"no structured output: stop_reason={reply.stop_reason}")
         parsed = schema.model_validate_json(reply.text)
+    cost = price.cost(reply.input_tokens, reply.output_tokens)
     return Completion(
         text=reply.text,
         parsed=parsed,
         model=reply.model,
         input_tokens=reply.input_tokens,
         output_tokens=reply.output_tokens,
-        cost_usd=cost,
+        cost_usd=0.0 if cached else cost,
+        list_cost_usd=cost,
         cached=cached,
         stop_reason=reply.stop_reason,
     )
