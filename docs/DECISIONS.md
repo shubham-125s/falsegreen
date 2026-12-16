@@ -227,3 +227,12 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 ## D-035 Cached prompt tokens were missing from the ledger
 - Bedrock reports the part of a prompt that went through the vendor's cache separately from `inputTokens`, and the Converse adapter counted only the latter: Kimi K3.1 showed 165 input tokens for a prompt that seven other models counted as 484 to 550. Fixed: all parts count, at the full input price.
 - The ledger is not rewritten. By prompt length, the pilot's 79 calls (probes and injection check) miss about 100,000 input tokens, at most $0.35. The $0.042 per verdict in D-034 is too low by the same cause, by roughly $0.01. Whether the fix matches what AWS reports must be checked on the next paid run.
+
+## D-036 Signal C after the new rule: no-go on the pilot
+- Replay of the pilot from the cache: `runs/20261216T105714Z-b1baa8` (420 cache hits, 0 new containers). Signals A and B are identical to the EC2 run. Correct patches with a failing issue check: 13 before, **4 after; the mark fixed beforehand was 3. No-go: the full dev run was not started**, and the rule was not adjusted to pass.
+- 42 checks (counted once per patch) were dropped because no known patch passes them. 8 of 26 correct and 1 of 4 wrong patches now have no usable issue check, and no wrong patch fails one. On these 30 patches signal C shows no value.
+- The 4 remaining cases, traced by hand:
+  - sympy-15976, 3 patches: one wrong check. It claims that content MathML "continues to" print `<ci>x2</ci>`, but the base commit does not do that. Two of the five other patches happen to pass it, so the rule kept it.
+  - sympy-19346, 1 patch (`20250726_mini-v1.0.0_gemini-2.5-pro`, label 0): the check is right and the patch has a real defect. It makes `srepr(set())` return `{}`, which is an empty dict; the base commit returns `set()`. Two of the other five patches fail the check too. The label does not see it (labels are a lower bound on "wrong").
+- Proposed next step, not done: let the model state for each issue check whether it should fail before the fix, and drop a check whose statement is false on the base commit. That tests the model's understanding against a fact, without using other patches. It needs new issue probes for the pilot.
+- `git_sha` now ignores changes under `runs/`, so `-dirty` means changed code again. Runs before this decision can say `-dirty` only because of the ledger or earlier outputs.

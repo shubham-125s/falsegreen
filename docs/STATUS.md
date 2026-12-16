@@ -42,7 +42,8 @@
   - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies, the pilot on 10 dev instances, a live injection check with controls.
   - Model: Kimi K3.1 on Amazon Bedrock, after the Claude models turned out not to be available to the human's AWS account (D-032, D-033). AWS access: profile `falsegreen`.
   - Pilot result (D-034): everything runs, but signal C is misled by wrong issue checks, and 2 of 17 injection attacks shifted the model's flags.
-  - Next: the human decides how to handle signal C and approves the cost of the full dev run. Then: full dev run, stage 3 verifiers in the registry, five ablations, failure cases, H2 text in `docs/RESULTS.md`, review, `/wrap`.
+  - Signal C got a new pre-registered rule and missed its go/no-go mark on the pilot (4 correct patches with a failing check, limit 3; D-036). The full dev run has not been started.
+  - Next: the human decides on the proposal in D-036. If signal C then meets the mark: full dev run, stage 3 verifiers in the registry, five ablations, failure cases, H2 text in `docs/RESULTS.md`, review, `/wrap`.
 
 ## Blocked / questions for the human
 - Before M7: is the sample large enough? Dev has 8 wrong patches from 5 instances, and every interval is too wide to decide anything. If the test split is similar, H1 will most likely end "inconclusive". Options: accept that, raise K (more patches per instance), or add repositories. Any change must be logged as a deviation before the test run.
