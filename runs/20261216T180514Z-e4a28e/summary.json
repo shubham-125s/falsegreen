@@ -1,0 +1,43 @@
+{
+  "by_repo": {
+    "astropy/astropy": {
+      "all": 22,
+      "dev": 0,
+      "eligible": 20,
+      "test": 13
+    },
+    "django/django": {
+      "all": 231,
+      "dev": 24,
+      "eligible": 217,
+      "test": 36
+    },
+    "matplotlib/matplotlib": {
+      "all": 34,
+      "dev": 8,
+      "eligible": 32,
+      "test": 12
+    },
+    "pydata/xarray": {
+      "all": 22,
+      "dev": 0,
+      "eligible": 20,
+      "test": 12
+    },
+    "scikit-learn/scikit-learn": {
+      "all": 32,
+      "dev": 8,
+      "eligible": 32,
+      "test": 12
+    },
+    "sphinx-doc/sphinx": {
+      "all": 44,
+      "dev": 10,
+      "eligible": 41,
+      "test": 15
+    }
+  },
+  "dev": 50,
+  "pilot": 12,
+  "test": 100
+}

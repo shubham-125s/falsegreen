@@ -1,0 +1,24 @@
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+dataset_revision: 78f471bf655a3137b2e8a75af1501690ec009ec3
+experiments: data/raw/experiments
+n_pilot: 2
+plan:
+  astropy/astropy:
+    dev: 0
+    test: 13
+  django/django:
+    dev: 24
+    test: 36
+  matplotlib/matplotlib:
+    dev: 8
+    test: 12
+  pydata/xarray:
+    dev: 0
+    test: 12
+  scikit-learn/scikit-learn:
+    dev: 8
+    test: 12
+  sphinx-doc/sphinx:
+    dev: 10
+    test: 15
+seed: 20261206
