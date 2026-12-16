@@ -20,6 +20,7 @@ from assay.eval import metrics as m
 from assay.runs import new_run, write_summary
 
 H1_MARGIN = 0.10
+H1_SYSTEM = "stages12"  # the only system H1 is about; the others are ablations (95%)
 Metric = Callable[[Sequence[int], Sequence[float]], float]
 
 
@@ -40,8 +41,12 @@ def _load(run: Path) -> tuple[list[tuple[str, str, int]], list[float]]:
     return keys, [p[k[0], k[1]] for k in keys]
 
 
-def compare(base: Path, other: Path, cfg: dict[str, Any]) -> dict[str, bs.Interval]:
-    """other - base, per metric."""
+def compare(
+    base: Path, other: Path, cfg: dict[str, Any], primary: bool
+) -> tuple[dict[str, bs.Interval], bs.Interval]:
+    """other - base per metric, and the PR-AUC of `other` itself. Only a primary comparison
+    gets the Bonferroni-adjusted level (pre-registration, Multiplicity)."""
+    level = bs.PRIMARY if primary else bs.SECONDARY
     keys, s0 = _load(base)
     keys1, s1 = _load(other)
     if keys != keys1:
@@ -53,7 +58,7 @@ def compare(base: Path, other: Path, cfg: dict[str, Any]) -> dict[str, bs.Interv
         return m.at_false_alarm(yy, ss, cfg["max_false_alarm"]).recall
 
     table: dict[str, tuple[Metric, float]] = {
-        "PR-AUC": (m.average_precision, bs.PRIMARY),
+        "PR-AUC": (m.average_precision, level),
         "ROC-AUC": (m.roc_auc, bs.SECONDARY),
         f"Recall at {cfg['max_false_alarm']:.0%} false alarms": (recall, bs.SECONDARY),
     }
@@ -61,10 +66,12 @@ def compare(base: Path, other: Path, cfg: dict[str, Any]) -> dict[str, bs.Interv
     def on(f: Metric, s: list[float]) -> bs.Stat:
         return lambda idx: f([y[i] for i in idx], [s[i] for i in idx])
 
+    ap = m.average_precision
+    own = bs.interval(on(ap, s1), draws, level, ap(y, s1))
     return {
-        name: bs.paired(on(f, s1), on(f, s0), draws, level, f(y, s1) - f(y, s0))
-        for name, (f, level) in table.items()
-    }
+        name: bs.paired(on(f, s1), on(f, s0), draws, lv, f(y, s1) - f(y, s0))
+        for name, (f, lv) in table.items()
+    }, own
 
 
 def main(argv: Sequence[str]) -> Path:
@@ -87,21 +94,29 @@ def main(argv: Sequence[str]) -> Path:
         "| system | metric | difference | interval | level | undefined resamples |",
         "|---|---|---|---|---|---|",
     ]
+    values = ["", "| system | PR-AUC | interval | level |", "|---|---|---|---|"]
     summary: dict[str, Any] = {"baseline": names[base]}
     for r in others:
-        got = compare(base, r, cfg)
+        primary = names[r] == H1_SYSTEM
+        got, own = compare(base, r, cfg, primary)
+        values.append(
+            f"| {names[r]} | {own.point:.3f} | [{own.lo:.3f}, {own.hi:.3f}] | {own.level:.2%} |"
+        )
         lines += [
             f"| {names[r]} | {metric} | {ci.point:+.3f} | [{ci.lo:+.3f}, {ci.hi:+.3f}] | "
             f"{ci.level:.2%} | {ci.undefined} |"
             for metric, ci in got.items()
         ]
-        d = got["PR-AUC"]
-        rule = "undefined" if math.isnan(d.lo) else h1_rule(d.point, d.lo, d.hi)
         summary[names[r]] = {
-            k: {"difference": v.point, "lo": v.lo, "hi": v.hi} for k, v in got.items()
-        } | {"h1_rule_applied_to_dev": rule}
+            k: {"difference": v.point, "lo": v.lo, "hi": v.hi, "level": v.level}
+            for k, v in got.items()
+        }
+        if primary:
+            d = got["PR-AUC"]
+            rule = "undefined" if math.isnan(d.lo) else h1_rule(d.point, d.lo, d.hi)
+            summary["h1_rule_applied_to_dev"] = rule
     (run_dir / "report").mkdir()
-    (run_dir / "report" / "comparison.md").write_text("\n".join(lines) + "\n", "utf-8")
+    (run_dir / "report" / "comparison.md").write_text("\n".join(lines + values) + "\n", "utf-8")
     write_summary(run_dir, summary)
     print(run_dir)
     return run_dir

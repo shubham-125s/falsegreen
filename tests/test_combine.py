@@ -125,13 +125,19 @@ def test_compare_gives_the_paired_difference_on_the_same_pairs(tmp_path: Path) -
     labels = write_labels(tmp_path / "dev.csv")
     for name, v in (("b0", B0()), ("oracle", Oracle())):
         er.run_eval(CFG, v, labels, load_pair, tmp_path / name)
-    d = compare.compare(tmp_path / "b0", tmp_path / "oracle", CFG)["PR-AUC"]
+    got, own = compare.compare(tmp_path / "b0", tmp_path / "oracle", CFG, True)
+    d = got["PR-AUC"]
+    assert own.point == own.lo == own.hi == 1.0
+    same, _ = compare.compare(tmp_path / "oracle", tmp_path / "oracle", CFG, False)
+    # paired: a system minus itself is 0 in every resample
+    assert same["PR-AUC"].lo == same["PR-AUC"].hi == 0.0
+    assert same["PR-AUC"].level == 0.95  # an ablation
     assert d.point == pytest.approx(1 - 2 / 8)
     assert d.lo >= 0 and d.hi <= 1 and d.level == pytest.approx(1 - 0.05 / 3)
     other = tmp_path / "oracle" / "outputs" / "labels.csv"
     other.write_text(other.read_text("utf-8").replace("s3,0", "s3,1"), "utf-8")
     with pytest.raises(ValueError, match="same labelled pairs"):
-        compare.compare(tmp_path / "b0", tmp_path / "oracle", CFG)
+        compare.compare(tmp_path / "b0", tmp_path / "oracle", CFG, True)
 
 
 @pytest.mark.parametrize(

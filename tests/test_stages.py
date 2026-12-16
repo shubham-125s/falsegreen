@@ -159,6 +159,9 @@ A_PASSES = suite_log({A: (0, f"PASSED {A}::x\nPASSED {A}::y")})
 A_FAILS = suite_log({A: (1, f"FAILED {A}::x\nPASSED {A}::y")})
 
 
+A_FAILS_B_OK = suite_log({A: (1, f"FAILED {A}::x\nPASSED {A}::y"), B: (0, f"PASSED {B}::z")})
+
+
 def test_a_file_lost_everywhere_is_retried_alone_with_the_longer_limit() -> None:
     res, sb = run_with_retry(LOST_A, A_PASSES, LOST_A, A_PASSES, LOST_A, A_FAILS, A_FAILS)
     assert res.score == 1.0 and res.evidence == [f"newly failing: {A}::x"]
@@ -171,6 +174,22 @@ def test_a_file_lost_everywhere_is_retried_alone_with_the_longer_limit() -> None
 def test_a_confirmation_run_that_times_out_is_retried_too() -> None:
     res, _ = run_with_retry(OK, OK, A_FAILS, suite_log({A: (124, "")}), A_FAILS)
     assert f"newly failing: {A}::x" in res.evidence
+
+
+def test_a_failure_that_cannot_be_confirmed_is_reported() -> None:
+    still = suite_log({A: (124, "")})
+    res, _ = run_with_retry(OK, OK, A_FAILS_B_OK, still, still)
+    assert res.score == 0.0
+    assert res.evidence == [f"new failure, but no result when run again: {A}"]
+
+
+def test_files_that_never_started_are_reported() -> None:
+    only_b = suite_log({B: (0, f"PASSED {B}::z")}, end=False)
+    sb = FakeSandbox(OK, OK, only_b, timed_out=True)
+    res = SuiteStage(900, 60).run(INST, cand(), StageContext(sandbox=sb))
+    assert res.features["files_lost"] == 1
+    assert f"no result with the patch: {A}" in res.evidence
+    assert "a base run hit the overall time limit" in res.evidence
 
 
 def test_a_file_without_a_base_result_is_reported() -> None:

@@ -90,6 +90,7 @@ class SuiteRun:
     tests: dict[str, dict[str, str]] = field(default_factory=dict)  # finished file -> statuses
     lost: set[str] = field(default_factory=set)  # started but timed out or killed
     file_seconds: dict[str, int] = field(default_factory=dict)
+    cut_short: bool = False  # the overall limit ended it: some files never started
 
 
 def parse_suite(repo: str, log: str) -> SuiteRun:
@@ -169,8 +170,10 @@ class SuiteStage:
 
         def measure(wrap: Callable[[str], str], files: Sequence[str] = ()) -> tuple[SuiteRun, str]:
             script = suite_script(instance, self.file_timeout_s, self.jobs, files)
-            log = execute(wrap(script)).log
+            res = execute(wrap(script))
+            log = res.log
             run = parse_suite(instance.repo, log)
+            run.cut_short = res.timed_out
             if run.lost and self.retry_timeout_s:  # which files are slow depends on the machine
                 slow = suite_script(instance, self.retry_timeout_s, self.jobs, sorted(run.lost))
                 retry = parse_suite(instance.repo, execute(wrap(slow)).log)
@@ -194,13 +197,15 @@ class SuiteStage:
         run, log = measure(patched)
         applied = "ASSAY_APPLY_FAILED" not in log
         bad = newly_failing(stable, run)
+        unconfirmed: list[str] = []
         if bad:  # a regression counts only if it shows again
             second, _ = measure(patched, sorted(bad))
+            unconfirmed = sorted(f for f in bad if f not in second.tests)
             repeat = newly_failing({f: stable[f] for f in bad}, second)
             bad = {f: both for f in bad if (both := bad[f] & repeat.get(f, set()))}
 
         names = sorted(t for tests in bad.values() for t in tests)
-        lost = sorted(f for f in stable if f in run.lost)
+        lost = sorted(f for f in stable if applied and f not in run.tests)
         compared = [f for f in stable if f in run.tests]
         features = {
             "new_failures": float(bool(names)),
@@ -216,6 +221,9 @@ class SuiteStage:
             f"no result at the base commit: {f}"
             for f in sorted(set().union(*(r.lost for r in base)))
         ]
+        evidence += [f"new failure, but no result when run again: {f}" for f in unconfirmed]
+        if any(r.cut_short for r in base):
+            evidence.append("a base run hit the overall time limit")
         if not applied:
             evidence.append("the patch does not apply")
         return StageResult(
