@@ -1,0 +1,9 @@
+# Thresholds of the cascade, by the rules in docs/PREREGISTRATION.md (2026-12-16, M6 design).
+b1: runs/20261216T165950Z-d8135d
+stages12: runs/20261216T170117Z-a681ed
+stages12_judge: runs/20261216T170426Z-a37806
+combiner_run: runs/20261216T165221Z-61d410   # the models behind the two stage runs above
+max_cost_share_of_b1: 0.40   # H3 allows 0.50; the rest is room for the test set to differ
+max_false_alarm: 0.10        # t_reject
+max_missed: 0.10             # t_trust
+seed: 20261206

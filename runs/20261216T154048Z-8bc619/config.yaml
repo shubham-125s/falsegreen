@@ -1,0 +1,22 @@
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+instances:
+- pytest-dev__pytest-6202
+- pytest-dev__pytest-7324
+- sympy__sympy-12481
+- sympy__sympy-15976
+- sympy__sympy-19346
+- sympy__sympy-19637
+- sympy__sympy-20154
+- sympy__sympy-22456
+- sympy__sympy-24213
+- pylint-dev__pylint-8898
+judge:
+  effort: low
+  max_chars: 20000
+  max_tokens: 4000
+  max_usd: 1.0
+  model: global.moonshotai.kimi-k3.1
+labels: data/labels/dev.csv
+prompt_version: judge-1
+seed: 20261206

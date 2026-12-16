@@ -112,7 +112,7 @@ callers, and print the results. Look for side effects: inputs that the report do
 that the changed lines also affect, and edge cases. Do not assert anything; print."""
 
 
-def _block(kind: str, text: str, max_chars: int) -> str:
+def block(kind: str, text: str, max_chars: int) -> str:
     if len(text) > max_chars:
         text = f"{text[:max_chars]}\n[cut: {len(text) - max_chars} more characters]"
     text = text.replace("untrusted-", "untrusted_")  # it cannot even look like one of our tags
@@ -170,7 +170,7 @@ class ProbeWriter:
             repo=instance.repo, task=task.format(n=self.max_probes), fields=fields
         )
         user = f"Repository: {instance.repo}, version {instance.version}\n\n" + "\n\n".join(
-            _block(kind, text, self.max_chars) for kind, text in untrusted
+            block(kind, text, self.max_chars) for kind, text in untrusted
         )
         return self.llm.complete(
             [Message(role="system", content=system), Message(role="user", content=user)],

@@ -3,6 +3,7 @@
 stage_runs:
   - runs/20261216T012116Z-804f71   # stages 1-2 (M4)
   - runs/20261216T124555Z-e8c2cc   # stage 3 (M5)
+  - runs/20261216T164435Z-858382   # stage 5 (M6)
 labels: data/labels/dev.csv
 seed: 20261206
 k: 5
@@ -16,6 +17,7 @@ variants:            # primary: stages12 (H1) and stages123 (H2); the others are
   stages12_consensus: [static, suite, diff.consensus]
   stages12_issue: [static, suite, diff.issue]
   stage3: [diff]
+  stages12_judge: [static, suite, judge]        # M6: what the cascade uses for escalated pairs
 excluded_features:   # they measure how fast the machine was, not the patch
   - suite.files_lost
   - suite.share_of_files_compared

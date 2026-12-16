@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="330" viewBox="0 0 360 330" font-family="sans-serif" font-size="12">
+<rect width="360" height="330" fill="#ffffff"/>
+<text x="180.0" y="22" text-anchor="middle" font-size="14">Reliability: stage1</text>
+<rect x="60" y="40" width="240" height="240" fill="none" stroke="#888"/>
+<text x="60.0" y="296" text-anchor="middle">0.0</text>
+<text x="52" y="284.0" text-anchor="end">0.0</text>
+<text x="180.0" y="296" text-anchor="middle">0.5</text>
+<text x="52" y="164.0" text-anchor="end">0.5</text>
+<text x="300.0" y="296" text-anchor="middle">1.0</text>
+<text x="52" y="44.0" text-anchor="end">1.0</text>
+<text x="180.0" y="316" text-anchor="middle">mean P(wrong) in bin</text>
+<text x="18" y="160.0" text-anchor="middle" transform="rotate(-90 18 160.0)">share wrong in bin</text>
+<polyline points="60.0,280.0 300.0,40.0" fill="none" stroke="#999" stroke-dasharray="4 3"/>
+<polyline points="65.5,264.0 68.8,248.0 70.8,264.0 72.0,280.0 72.4,264.0 73.4,280.0 73.7,280.0 74.2,264.0 74.7,264.0 84.1,262.9" fill="none" stroke="#1f5fa8" stroke-width="2"/>
+<circle cx="65.5" cy="264.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="68.8" cy="248.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="70.8" cy="264.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="72.0" cy="280.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="72.4" cy="264.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="73.4" cy="280.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="73.7" cy="280.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="74.2" cy="264.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="74.7" cy="264.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="84.1" cy="262.9" r="3.5" fill="#1f5fa8"/>
+</svg>

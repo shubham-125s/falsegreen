@@ -1,7 +1,9 @@
 # The stage verifiers of assay/eval/verifiers.py.
 stages: config/stages_dev.yaml
 diff: config/diff_dev.yaml
-combiner_run: runs/20261216T131552Z-c6a317  # written by assay.eval.fit_combiner
+judge: config/judge_stage5.yaml
+b1: config/judge_b1.yaml
+combiner_run: runs/20261216T165221Z-61d410  # written by assay.eval.fit_combiner
 variants:
   stages12: [static, suite]
   stage1: [static]
@@ -11,3 +13,4 @@ variants:
   stages12_consensus: [static, suite, diff.consensus]
   stages12_issue: [static, suite, diff.issue]
   stage3: [diff]
+  stages12_judge: [static, suite, judge]        # M6: what the cascade uses for escalated pairs

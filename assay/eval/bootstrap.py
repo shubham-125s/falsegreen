@@ -81,3 +81,12 @@ def decide(d: float, lo: float, hi: float, margin: float) -> str:
     if d >= margin and lo > 0:
         return "supported"
     return "refuted" if hi < margin else "inconclusive"
+
+
+def decide_cheaper(lo: float, hi: float, margin: float, cost_share: float) -> str:
+    """The pre-registered rule of H3: not worse than `margin` (negative), at half the cost."""
+    if cost_share > 0.5 or hi < margin:
+        return "refuted"
+    if math.isnan(lo) or math.isnan(hi):
+        return "undefined"
+    return "supported" if lo > margin else "inconclusive"

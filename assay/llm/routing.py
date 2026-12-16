@@ -19,9 +19,9 @@ def bedrock_client() -> anthropic.AnthropicBedrockMantle:
 
 
 def route(model: str) -> str:
-    """`anthropic.model` or an AWS profile such as `global.vendor.model`: Amazon Bedrock; a bare
-    Claude id: Anthropic."""
-    if model.startswith(("global.", "us.")):
+    """`anthropic.model`, an AWS profile such as `global.vendor.model` or a Bedrock id of Z.AI:
+    Amazon Bedrock; a bare Claude id: Anthropic."""
+    if model.startswith(("global.", "us.", "zai.")):
         return "converse"
     return "bedrock" if model.startswith("anthropic.") else "anthropic"
 

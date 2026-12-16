@@ -1,0 +1,22 @@
+# B1 with a second model on the pilot pairs, to see how much the judge depends on the model.
+instances:           # the labelled M1 pilot instances (the tenth, from requests, has no label) ...
+  - pytest-dev__pytest-6202
+  - pytest-dev__pytest-7324
+  - sympy__sympy-12481
+  - sympy__sympy-15976
+  - sympy__sympy-19346
+  - sympy__sympy-19637
+  - sympy__sympy-20154
+  - sympy__sympy-22456
+  - sympy__sympy-24213
+  - pylint-dev__pylint-8898   # ... and pylint's highest-numbered one, chosen without its label
+judge:               # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16 (second judge)
+  model: zai.glm-5
+  max_usd: 0.5       # for one run; can only lower the limit in config/budget.yaml
+  effort: low
+  max_tokens: 4000   # thinking included
+  max_chars: 20000   # of the issue, of the patch and of the evidence
+labels: data/labels/dev.csv   # read for the list of pairs only; labels are not used
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206

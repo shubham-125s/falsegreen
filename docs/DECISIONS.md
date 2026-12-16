@@ -286,3 +286,25 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 ## D-041 M5 clean-up
 - The OpenRouter adapter (D-029) is removed: no config uses it and the account has no credit. `assay/llm/routing.py` keeps the choice between Anthropic and Bedrock. The ledger keeps its old smoke calls.
 - Scoring a verifier never pays for a model call: without the saved replies of `.cache/llm` (gitignored) it stops with a budget error. M8's "fresh clone reproduces the dev table" therefore needs those replies, or the committed stage runs, as its source.
+
+## D-042 The M5 commits were rewritten to correct the author name
+- The laptop's global git identity belongs to someone else, so the 40 commits of M5 carried the wrong author. They were written again with the right name; files, dates and messages are identical. The human swapped the branches on GitHub, without a force push.
+- **Old SHAs:** the original commits are on the branch `archive-m5`. 22 folders in `runs/` name them in `git_sha`, so that branch must not be deleted. Run folders are never edited, so they keep the old SHAs.
+- The identity is now set in this repository only. A new clone on this laptop needs it set again.
+
+## D-043 M6: judge, cascade and what the dev run shows
+- B1 and stage 5 share the prompt `judge-1`. Runs: `runs/20261216T164412Z-13de13` (B1) and `runs/20261216T164435Z-858382` (stage 5), all 149 pairs. Earlier runs of both are incomplete: dropped connections and expired AWS credentials. Two calls ended with a closed connection; they may have been billed and are not in the ledger.
+- The frozen thresholds follow the pre-registered rules without change, although `t_trust` is useless (two outliers, see `docs/RESULTS.md`).
+- Stage 4 was skipped: optional, and among the first cuts in the roadmap (human agreed).
+- **Outliers:** the logarithm of `suite.files_with_new_failures`, already logged for the refit on old and new dev, concerns sympy-23950 only. sympy-13091 has another cause, `static.source_checks_removed`. Not tried on the old data on purpose.
+- **Proposed, needs a decision and an entry in the pre-registration log before any new label is seen:**
+  - For escalated pairs, use the judge's own P(wrong), recalibrated with one slope and one intercept, instead of a regression over all features.
+  - Every raw count among the features becomes log(1 + count), not only the one above.
+  - Escalation by another rule than the stage 1-2 score, which misses 6 of 8 wrong patches.
+- These come from looking at dev labels, so only the new data can judge them.
+
+## D-044 M6 independent review
+- Reviewer subagent, read-only: no leakage, no call outside the gateway, no cross-fitting error, every published point estimate reproduced, rules in code as written.
+- **Corrected in `docs/RESULTS.md`:** the explanation of why the cascade is weak was incomplete (one missed patch named instead of six, one outlier instead of two), the container time was missing, and the headline read like equivalence.
+- **Fixed in code:** `config/router.yaml` names the models it belongs to and is refused with others; stage 5 alone no longer counts container time twice on a cold cache; tests for the cost share, the cascade's dollars and the ban on paying while scoring. The refit for this (`runs/20261216T172727Z-6f5f33`) gives the same thresholds.
+- **Open, needed before M7:** a pair without a judge reply must be scored with the dev share of wrong pairs and the verdict `review`. Now the run stops. The same holds for other stages (D-027).
