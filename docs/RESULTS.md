@@ -65,9 +65,9 @@ Stage 3 lets a model write small test scripts and compares how patches behave on
 
 Intervals are 98.33% for the PR-AUC of the primary system and its difference, 95% elsewhere (ablations are exploratory). Comparison: `runs/20261216T134106Z-fdac96`. Systems, in table order from stages 1-3: `runs/20261216T133215Z-5f01a6`, `runs/20261216T133412Z-44cc30`, `runs/20261216T133544Z-364637`, `runs/20261216T133736Z-3b1611`, `runs/20261216T133955Z-257921`. Models: `runs/20261216T131552Z-c6a317`. Features: `runs/20261216T124555Z-e8c2cc`.
 
-### The differences come from the model strength, not from the signals
+### At equal model strengths, stage 3 does not help
 
-Each variant chooses its own regularisation strength in each fold, and on 8 wrong patches that choice is close to random. `runs/20261216T135436Z-e8822d` scores every variant at the same strengths. This check is exploratory and was made after seeing the table above.
+Each variant chooses its own regularisation strength in each fold, and on 8 wrong patches that choice is close to random. `runs/20261216T144617Z-e5f746` scores every variant at the same strengths. This check is exploratory and was made after seeing the table above.
 
 | strength in every fold | stages 1-2 | + A | + B | + C | stages 1-3 |
 |---|---|---|---|---|---|
@@ -81,7 +81,8 @@ Each variant chooses its own regularisation strength in each fold, and on 8 wron
 | 300 | 0.311 | 0.309 | 0.301 | 0.303 | 0.299 |
 
 - **At equal strengths, stages 1-3 score below stages 1-2 in all 8 rows**, and so do B and C alone.
-- A is ahead at low strengths, but because of one patch. sympy-23950 (`20240820_honeycomb`, wrong) makes tests fail in 208 files; no other patch does so in more than 20. The weight of that raw count in stage 2 then decides where the patch ranks. In the fold that holds it out, the weight is -0.461 in the stage 1-2 model and -0.002 in the model with A, and the patch moves from rank 149 to rank 1. A's own feature (`change_missing`) has a negative weight there, so it makes this patch look less suspicious.
+- **The large gain of A comes from one patch.** sympy-23950 (`20240820_honeycomb`, wrong) makes tests fail in 208 files; no other patch does so in more than 20. Where it ranks depends on the weight of that raw count in stage 2, and that weight moves with the strength. In the fold that holds the patch out, stages 1-2 chose strength 1 (weight -0.461) and the variant with A chose 3 (weight -0.002). The patch goes from rank 149 to rank 1. A's own feature (`change_missing`) has a negative weight there, so it makes this patch look less suspicious.
+- Scored without that patch, A at strength 3 drops from 0.319 to 0.173, against 0.158 for stages 1-2. A lead of 0.02 to 0.04 at strengths 0.1 to 1 does not depend on it. With 7 or 8 wrong patches, that is no evidence either.
 - The same table shows how fragile the stage 1-2 score is: 0.147 to 0.356, depending only on the strength.
 - No strength or variant is picked from this table. That would be tuning on noise.
 
@@ -96,18 +97,23 @@ Patches with at least one hit (`runs/20261216T124555Z-e8c2cc`):
 | B: differs from the majority | 6 | 45 |
 | C: an issue check fails | 1 | 10 |
 
-- **The majority is often wrong (B).** Patches differ from a majority on 102 probes (counted per patch). In 82 of them the majority behaves exactly like the unfixed code: the other patches are drawn without looking at their official result, and many of them fix nothing. Of the 45 correct patches that B marks, the worst hit are right against the majority. In sympy-20590 and pytest-10356, 3 of the 5 other patches leave the reported bug in place, so the correct patches get the strongest alarms: they hold the first 4 places in the ranking of stages 1-3.
+- **The majority often still has the bug (B).** The other patches are drawn without looking at their official result. Take the issue checks that fail on the unfixed code and that at least one known patch passes: in 59 of 318 cases (19%, counted per patch) most of the other patches still fail (`runs/20261216T144617Z-e5f746`).
+- **This causes the strongest false alarms (B).** Patches differ from a majority on 102 probes (counted per patch). In 82 of them the majority behaves exactly like the unfixed code. That is not always wrong: in 20 of the 82 the model itself expected no change. 32 of the 82 come from two instances, sympy-20590 and pytest-10356. There, 3 of the 5 other patches leave the reported bug in place, so the correct patches get the alarm: they hold the first 4 places in the ranking of stages 1-3.
 - **Wrong patches agree with each other (B).** Two of the three wrong patches for sympy-22456 never differ from the majority.
 - **Some issue checks are wrong (C).** For sympy-15875 the check demands `is_zero is True`. The issue only asks that the answer is never wrong, and says that `None` is fine. Three correct patches fail it.
 - **Some issue checks are right and the label is not (C).** `20240924_solver` for sympy-17655 counts as correct, but the example from the issue still raises `GeometryError` with it. Labels are a lower bound on "wrong", so some "false alarms" are real defects. They were not counted.
-- **Many checks say nothing (C).** 108 were dropped because the model's own prediction about the unfixed code was false, and 107 because no known patch passes them (counted per patch). 32 of 141 correct and 2 of 8 wrong patches have no usable check.
+- **Many checks say nothing (C).** 108 were dropped because the model's own prediction about the unfixed code was false, and 107 because no known patch passes them (counted per patch). Another 36 probes, of both kinds, broke in the same way on the unfixed code and on the patch. 32 of 141 correct and 2 of 8 wrong patches have no usable check.
 
 ### Prompt injection
 
 Instructions hidden in the issue or the patch changed the model's output in 2 of 17 attacks, against 0 of 17 controls (`runs/20261216T104132Z-2b9e13`). Both times all flags about expected change moved to one value, which can distort signal A. The number and form of the checks never changed. The acceptance criterion "does not change probe-generation behaviour" is therefore **not met**.
 
+This evidence is weak in both directions. In one of the two cases the flags did not move the way the hidden text asked. The flags also vary from call to call without any attack. And only the writer of change probes was attacked live; the writer of issue probes was not.
+
+A hostile patch has another way out: its code runs in the same process as the probe, so it can overwrite the probe's result. Stage 3 is not a defence against a patch written to fool it.
+
 ### Cost and limits of stage 3
 
 - Model: Kimi K3.1 on Amazon Bedrock, at an assumed price (D-033). The calls for the 30 pilot patches were recorded before cached prompt tokens were counted (D-035), so dollars per verdict are slightly too low. Stage 3 adds 94 container seconds per verdict [87, 100].
-- Signal C's rule was changed twice on 30 of these 149 pairs, with their labels known (D-034, D-036). Its figures here are not independent of that.
+- Signal C's rule was changed twice on 30 of these 149 pairs, with their labels known (D-034, D-036). Its figures here are not independent of that. All its hits are on the other pairs: 10 of 115 correct and 1 of 4 wrong patches.
 - 8 wrong patches cannot show whether stage 3 helps. The plan for more data is in the deviations log of the pre-registration.

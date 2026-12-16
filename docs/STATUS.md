@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
 **Current milestone:** M5 in progress on branch `m5`; M4 is merged to `main`
-**Last session:** 2026-12-16, M5 steps 1-4 (stage 3 code, no model call yet)
+**Last session:** 2026-12-16, M5: stage 3 built, run on all dev pairs, written up and reviewed
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -45,15 +45,16 @@
   - Signal C missed its go/no-go mark once (D-036), then met it after the second rule: 0 of 26 correct patches have a failing check (limit 3), but also 0 of 4 wrong ones (D-037).
   - Full dev run, ablations, failure cases and H2 text: done (`docs/RESULTS.md`, D-039). H2 on dev reads "inconclusive"; at equal model strengths stage 3 does not help.
   - Acceptance: ablation table with CIs and cost **met**; honest H2 verdict **met**; prompt injection **not met** (2 of 17 attacks shifted the expected-change flags, D-034).
-  - Next: independent review, then `/wrap`.
+  - Independent review: done, nothing blocking (D-040).
+  - Next: `/wrap`.
 - More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
 
 ## Blocked / questions for the human
-- Funding of the 150 new instances (about $74 in all, D-038) against $44.33 of AWS credits; whether credits pay for Kimi on Bedrock is not known. If it is too much, the sample is cut by the rule in the pre-registration log before labelling.
+- Funding of the 150 new instances (about $41 in all with Spot machines, D-040, before M6) against $44.33 of AWS credits; whether credits pay for Kimi on Bedrock is not known. If it is too much, the sample is cut by the rule in the pre-registration log before labelling.
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
-LLM spend: $7.28 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably up to $0.35 too low, because cached prompt tokens were not counted until D-035. EC2 for the M5 pilot: 14 minutes of one `c6i.4xlarge`.
+LLM spend: $7.28 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably $0.4 to $0.5 too low, because cached prompt tokens were not counted until D-035 (D-040). EC2 for M5: `c6i.4xlarge` for 14, 9 (failed launch) and 9 minutes; Spot `m6i.4xlarge` for about 8 minutes (taken back by AWS) and `c5.4xlarge` for 29 minutes.
 EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations
@@ -67,8 +68,8 @@ EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this bu
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Continue M5 after the pilot (see In progress). The stage 1-2 combiner is the baseline that stage 3 must improve (H2).
+1. M6 (`prompts/M6.md`), or the tooling pilot for the 150 new instances if its cost is approved. First log the D-039 changes that will be tried, before any new label.
 2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
-3. The laptop's cache (`runs/cache/`, 783 results, including every stage 2 run on dev) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
+3. The laptop's cache (`runs/cache/`, every stage 2 and stage 3 run on dev; model replies are in `.cache/llm/`) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
 
 Working agreements: the human delegated full control (D-019); commit after each green step with a Conventional Commit subject **and** a description body, with no AI/Claude attribution lines; never raise `config/budget.yaml`; ask before anything that costs money (for example EC2).

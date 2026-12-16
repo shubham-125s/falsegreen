@@ -257,7 +257,7 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 
 - Reading: the plan mainly helps if stage 3 is much better. A medium gain most likely ends "inconclusive" at any size we can reach. H3 was not simulated. The accuracies, and how strongly scores are correlated within an issue and between systems (0.5 each), are assumptions.
 - More instances were preferred to more patches per instance because they also widen the range of repositories. Other languages are left for after M8: the probes and log parsers are Python only.
-- **Cost, rough:** 55 to 60 hours of a `c6i.4xlarge` (about $40), including stage 2 and 3 on the old test instances, and about $34 of Kimi K3.1 at $0.043 per call. That is more than the AWS credits left ($44.33 as shown by AWS), so funding is open.
+- **Cost, rough:** 55 to 60 hours of a `c6i.4xlarge` (about $40), including stage 2 and 3 on the old test instances, and about $34 of Kimi K3.1 at $0.043 per call. That is more than the AWS credits left ($44.33 as shown by AWS), so funding is open. (Both figures are too high, see D-040.)
 - **Kimi's cost per call was underestimated.** The full dev probe run `runs/20261216T120454Z-2c4be5` costs about $0.043 per call, so its 160 new calls do not fit the $4.60 cap. One call was also refused by the per-instance limit of $0.25. The human approved up to $3 more, in a second run; `config/budget.yaml` is unchanged.
 - The probe run before it (`runs/20261216T114941Z-682416`) failed on all 160 new calls because exported login credentials had expired; it cost nothing. The client now refreshes the login itself (`botocore[crt]`).
 
@@ -271,3 +271,14 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - Signal B ignores votes that equal the behaviour of the unfixed code on issue checks, or needs a majority among patches that changed something.
   - `issue_expects_change` judged in a separate call that does not see the patch, against the injection effect (D-034).
 - These come from looking at dev labels. They can only be judged on the new data, not on these 149 pairs.
+
+## D-040 M5 independent review
+- Reviewer subagent, read-only: nothing blocking, no leakage, no bug that changes the ablation table, published numbers reproduced. Its points on the text are fixed in `docs/RESULTS.md`: what signal A's gain rests on, what "the majority is wrong" means, and how weak the injection evidence is.
+- **Fixed in code:** a reply that does not fit its schema is now an `LLMError`. Before, one such reply would have ended a whole paid run. It did not happen in M5.
+- **Kimi's cost per call is $0.033**, not $0.043 (D-038): 160 new calls cost $5.21 (`runs/20261216T120454Z-2c4be5`, `runs/20261216T122127Z-e37bff`). The higher figure was read from the first calls while the run was going. About 790 calls for the plan are then about $26.
+- The plan will use Spot machines (human's choice). At the prices seen on 2026-12-16 ($0.20 to $0.26 an hour) 60 hours are about $15. The hours are an estimate without a run behind it; the tooling pilot has to measure them.
+- **D-035's "at most $0.35" is not an upper bound.** The reviewer estimates about $0.4 to $0.5 from the tokens of later calls.
+- Both full probe runs together spent $5.21, more than the $5 limit for one run, and pylint-7080 $0.27, more than the $0.25 for one instance. Each run stayed within its limits; they count per run. The human approved the second run.
+- One call in `2c4be5` ended with a closed connection. It may have been billed and is not in the ledger.
+- Open: an injection check on the issue-probe writer (needs paid calls), and tests for an unstable probe in the stage and for the masking of times and paths.
+- The gaps it found in the rules for the new data are closed in the pre-registration log.

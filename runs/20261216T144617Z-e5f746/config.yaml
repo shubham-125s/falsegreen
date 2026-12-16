@@ -1,0 +1,7 @@
+combiner: config/combiner.yaml
+combiner_run: runs/20261216T131552Z-c6a317
+diff: config/diff_dev.yaml
+leave_out:
+- sympy__sympy-23950
+- 20240820_honeycomb
+probe_run: runs/20261216T122127Z-e37bff
