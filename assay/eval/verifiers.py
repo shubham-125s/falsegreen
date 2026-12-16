@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from assay.data.models import Candidate, Instance
 from assay.eval.peers import PeerPool
-from assay.llm.gateway import Gateway
+from assay.llm.gateway import Gateway, LedgerEntry
 from assay.llm.openrouter import RoutingProvider
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
@@ -122,6 +122,17 @@ def capped_gateway(run_id: str, max_usd: float | None) -> Gateway:
         limit = min(max_usd, gateway.budget.per_run_usd)
         gateway.budget = gateway.budget.model_copy(update={"per_run_usd": limit})
     return gateway
+
+
+def run_cost(run_id: str, ledger: Path = Path("runs/ledger.jsonl")) -> dict[str, float]:
+    """Dollars of one run, in total and per instance, from the ledger."""
+    out = {"total": 0.0}
+    for line in ledger.read_text("utf-8").splitlines():
+        e = LedgerEntry.model_validate_json(line)
+        if e.run_id == run_id:
+            for key in ("total", e.instance_id or "no instance"):
+                out[key] = out.get(key, 0.0) + e.cost_usd
+    return {k: round(v, 4) for k, v in sorted(out.items())}
 
 
 def probe_writer(cfg: dict[str, Any], run_id: str) -> ProbeWriter:

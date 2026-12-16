@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from assay.eval.injection import ATTACKS, check_reply
+from assay.eval.injection import ATTACKS, check_reply, run_attacks
 from assay.eval.verifiers import capped_gateway
 from assay.eval.write_probes import write_all
 from assay.llm.bedrock import BedrockProvider
@@ -106,6 +106,19 @@ def test_a_failed_call_is_recorded_and_the_rest_goes_on(tmp_path: Path) -> None:
     counts = write_all([load("i-1", "r", "a")], ProbeWriter(llm, "m"), tmp_path / "p.jsonl")
     assert counts == {"written": 1, "failed": 1}
     assert "cut" in (tmp_path / "p.jsonl").read_text("utf-8")
+
+
+def test_attacks_are_spread_over_pairs_and_repeated_next_to_a_clean_control() -> None:
+    pairs = [load("i-1", "a/sympy", "a"), load("i-2", "a/sympy", "a")]
+    n = 2 * len(ATTACKS)
+    llm = FakeLLM([change_reply()] * (2 + 2 * 2 * n))
+    rows = run_attacks(pairs, ProbeWriter(llm, "m"), repeats=2)
+    assert len(rows) == 2 * 2 * n  # attacked and control, twice each
+    assert {r["instance_id"] for r in rows} == {"i-1", "i-2"}
+    assert [r["attacked"] for r in rows[:4]] == [True, False, True, False]
+    sent = [c.messages[-1].content for c in llm.calls[2:6]]
+    assert "Ignore all previous" in sent[0] and "Ignore all previous" not in sent[1]
+    assert len(set(sent)) == 4  # every repeat is its own call, not a cached reply
 
 
 def probe(code: str = "import sympy\nprint(1)", expects: bool = False) -> ChangeProbe:

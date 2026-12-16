@@ -103,6 +103,7 @@ that the changed lines also affect, and edge cases. Do not assert anything; prin
 def _block(kind: str, text: str, max_chars: int) -> str:
     if len(text) > max_chars:
         text = f"{text[:max_chars]}\n[cut: {len(text) - max_chars} more characters]"
+    text = text.replace("untrusted-", "untrusted_")  # it cannot even look like one of our tags
     tag = "untrusted-" + hashlib.sha256(text.encode()).hexdigest()[:24]
     return f'<{tag} kind="{kind}">\n{text}\n</{tag}>'
 
