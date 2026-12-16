@@ -43,8 +43,34 @@ def cross_fit(
     return CrossFit(final=fit(x, yy, names, l2), folds=models, fold_of=fold_of)
 
 
-def load_features(stage_run: Path) -> dict[tuple[str, str], dict[str, float]]:
-    """(instance, submitter) -> {"stage.feature": value}."""
+def select_features(
+    available: Sequence[str], wanted: Sequence[str], excluded: Sequence[str]
+) -> list[str]:
+    """`wanted` holds stages ("suite") or single signals of a stage ("diff.change")."""
+
+    def belongs(feature: str, entry: str) -> bool:
+        return feature.startswith(entry + ("_" if "." in entry else "."))
+
+    for entry in wanted:
+        if not any(belongs(f, entry) for f in available):
+            raise ValueError(f"no feature belongs to {entry!r}")
+    return [
+        f for f in sorted(available) if any(belongs(f, e) for e in wanted) and f not in excluded
+    ]
+
+
+def load_features(*stage_runs: Path) -> dict[tuple[str, str], dict[str, float]]:
+    """(instance, submitter) -> {"stage.feature": value}, joined over runs on the same pairs."""
+    first, *rest = (_load_run(r) for r in stage_runs)
+    for other in rest:
+        if other.keys() != first.keys():
+            raise ValueError("the stage runs cover different pairs")
+        for key, features in other.items():
+            first[key] |= features
+    return first
+
+
+def _load_run(stage_run: Path) -> dict[tuple[str, str], dict[str, float]]:
     out = {}
     for line in (stage_run / "outputs" / "stages.jsonl").read_text("utf-8").splitlines():
         r = json.loads(line)
@@ -58,18 +84,14 @@ def load_features(stage_run: Path) -> dict[tuple[str, str], dict[str, float]]:
 
 def main(config_path: Path = Path("config/combiner.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
-    features = load_features(Path(cfg["stage_run"]))
+    features = load_features(*map(Path, cfg["stage_runs"]))
     labels = labelled_rows(Path(cfg["labels"]))
     rows = [features[r.instance_id, r.submitter] for r in labels]
     y, groups = [r.label for r in labels], [r.instance_id for r in labels]
     run_dir = new_run(cfg, cfg["seed"])
     models = {}
     for variant, stages in cfg["variants"].items():
-        names = [
-            f
-            for f in sorted(rows[0])
-            if f.split(".")[0] in stages and f not in cfg["excluded_features"]
-        ]
+        names = select_features(list(rows[0]), stages, cfg["excluded_features"])
         models[variant] = cross_fit(rows, y, groups, names, cfg["l2_grid"], cfg["k"], cfg["seed"])
     out = run_dir / "outputs"
     dump = {v: m.model_dump() for v, m in models.items()}

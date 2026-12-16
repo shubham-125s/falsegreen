@@ -1,0 +1,23 @@
+# How likely is a clear answer at each test-set size? Simulation only: no test data, no model calls.
+labels: data/labels/dev.csv   # only for the share and the clustering of wrong patches
+other_rates:
+  published: 0.078            # wrong among plausible patches, arXiv 2503.15223v2
+# Usable issues: about 10% of issues drop out (dev: 51 of 57 were usable).
+sizes:
+  - {name: now, issues: 49, k: 3}
+  - {name: plan (+100 test issues), issues: 139, k: 3}
+  - {name: plan with 5 patches, issues: 139, k: 5}
+  - {name: all other issues (+260), issues: 283, k: 3}
+# ROC-AUC of the reference and of the new system (assumed). A null reference is B0.
+effects:
+  - {name: H1 weak, auc: [null, 0.7], margin: 0.10}
+  - {name: H1 good, auc: [null, 0.8], margin: 0.10}
+  - {name: H1 strong, auc: [null, 0.9], margin: 0.10}
+  - {name: H2 no gain, auc: [0.7, 0.7], margin: 0.05}
+  - {name: H2 medium, auc: [0.7, 0.8], margin: 0.05}
+  - {name: H2 large, auc: [0.7, 0.9], margin: 0.05}
+same_issue: 0.5   # share of score noise common to the patches of one issue
+shared: 0.5       # share of score noise common to the two systems
+sims: 400
+resamples: 1000
+seed: 20261206

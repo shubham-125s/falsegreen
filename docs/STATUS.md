@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M4 complete on branch `m4`; M5 is next
-**Last session:** 2026-12-16, M4 closed on branch `m4`
+**Current milestone:** M5 in progress on branch `m5`; M4 is merged to `main`
+**Last session:** 2026-12-16, M5: stage 3 built, run on all dev pairs, written up and reviewed
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -36,16 +36,25 @@
   - Report on dev with CIs and an honest verdict on H1 in `docs/RESULTS.md`: **met** (dev reads "inconclusive"; H1 is decided in M7).
   - Coefficients saved: **met** (`runs/20261216T022403Z-269d0d/outputs/coefficients.csv`).
 - M4 review: independent reviewer subagent; criteria met, no leakage, nothing blocking. Fixes in `f8a05a8`; open items in D-027.
+- M5, stage 3 (D-028 to D-041), merged into `main`; one criterion is not met:
+  - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies, the pilot on 10 dev instances, a live injection check with controls.
+  - Model: Kimi K3.1 on Amazon Bedrock, after the Claude models turned out not to be available to the human's AWS account (D-032, D-033). AWS access: profile `falsegreen`.
+  - Pilot result (D-034): everything runs, but signal C is misled by wrong issue checks, and 2 of 17 injection attacks shifted the model's flags.
+  - Signal C missed its go/no-go mark once (D-036), then met it after the second rule: 0 of 26 correct patches have a failing check (limit 3), but also 0 of 4 wrong ones (D-037).
+  - Full dev run, ablations, failure cases and H2 text: done (`docs/RESULTS.md`, D-039). H2 on dev reads "inconclusive"; at equal model strengths stage 3 does not help.
+  - Acceptance: ablation table with CIs and cost **met**; honest H2 verdict **met**; prompt injection **not met** (2 of 17 attacks shifted the expected-change flags, D-034).
+  - Independent review: done, nothing blocking (D-040).
+  - Clean-up after a second review: OpenRouter removed, scoring can no longer pay for model calls (D-041). Replaying the main scoring run afterwards gave the same predictions, verdicts, costs and labels (`runs/20261216T145623Z-873a51` against `runs/20261216T133215Z-5f01a6`).
 
 ## In progress
-- Nothing. M5 has not been started.
+- More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
 
 ## Blocked / questions for the human
-- Before M7: is the sample large enough? Dev has 8 wrong patches from 5 instances, and every interval is too wide to decide anything. If the test split is similar, H1 will most likely end "inconclusive". Options: accept that, raise K (more patches per instance), or add repositories. Any change must be logged as a deviation before the test run.
+- Funding of the 150 new instances (about $41 in all with Spot machines, D-040, before M6) against $44.33 of AWS credits; whether credits pay for Kimi on Bedrock is not known. If it is too much, the sample is cut by the rule in the pre-registration log before labelling.
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
-LLM spend: $0.00 of $50.00 (no `runs/ledger.jsonl` yet; no real model call made).
+LLM spend: $7.28 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably $0.4 to $0.5 too low, because cached prompt tokens were not counted until D-035 (D-040). EC2 for M5: `c6i.4xlarge` for 14, 9 (failed launch) and 9 minutes; Spot `m6i.4xlarge` for about 8 minutes (taken back by AWS) and `c5.4xlarge` for 29 minutes.
 EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations
@@ -59,8 +68,8 @@ EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this bu
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. `/start` (M5). The stage 1-2 combiner is the baseline that stage 3 must improve (H2).
+1. M6 (`prompts/M6.md`), or the tooling pilot for the 150 new instances if its cost is approved. First log the D-039 changes that will be tried, before any new label.
 2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
-3. The laptop's cache (`runs/cache/`, 783 results, including every stage 2 run on dev) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
+3. The laptop's cache (`runs/cache/`, every stage 2 and stage 3 run on dev; model replies are in `.cache/llm/`) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
 
 Working agreements: the human delegated full control (D-019); commit after each green step with a Conventional Commit subject **and** a description body, with no AI/Claude attribution lines; never raise `config/budget.yaml`; ask before anything that costs money (for example EC2).

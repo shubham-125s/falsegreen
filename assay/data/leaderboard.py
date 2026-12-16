@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import yaml
@@ -101,9 +101,15 @@ def plausible(
 
 
 def candidates(
-    cache: Path, instance_id: str, entries: Iterable[str], get: Fetch = http_get
+    cache: Path,
+    instance_id: str,
+    entries: Iterable[str],
+    get: Fetch = http_get,
+    logs: Mapping[str, str] | None = None,
 ) -> list[Candidate]:
-    logs = s3_entries(cache, get)
+    """`logs`: the result of `s3_entries`, if the caller has it (reading it takes 0.4 s)."""
+    if logs is None:
+        logs = s3_entries(cache, get)
     out = []
     for name in entries:
         rel = f"{name}/logs/{instance_id}/patch.diff"

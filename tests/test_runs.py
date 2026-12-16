@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -46,3 +47,28 @@ def test_git_sha_is_read_before_the_run_writes_files(
     run_dir = runs.new_run({}, seed=1, root=tmp_path)
     assert seen == [[]]
     assert (run_dir / "git_sha").read_text().strip() == "abc"
+
+
+def test_only_changes_outside_runs_make_the_code_dirty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The ledger and earlier runs grow during normal work; they are not code (D-036)."""
+
+    def git(*args: str) -> None:
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", *who, *args], cwd=tmp_path, check=True, capture_output=True)
+
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "ledger.jsonl").write_text("a\n")
+    (tmp_path / "code.py").write_text("x = 1\n")
+    git("init")
+    git("add", ".")
+    git("commit", "-m", "first")
+    monkeypatch.chdir(tmp_path)
+    assert len(runs.git_sha()) == 40
+    (tmp_path / "runs" / "ledger.jsonl").write_text("a\nb\n")
+    (tmp_path / "runs" / "new").mkdir()
+    (tmp_path / "runs" / "new" / "config.yaml").write_text("k: 1\n")
+    assert len(runs.git_sha()) == 40
+    (tmp_path / "other.py").write_text("y = 1\n")
+    assert runs.git_sha().endswith("-dirty")

@@ -1,7 +1,13 @@
-# The stage 1-2 verifiers of assay/eval/verifiers.py.
+# The stage verifiers of assay/eval/verifiers.py.
 stages: config/stages_dev.yaml
-combiner_run: runs/20261216T022403Z-269d0d  # written by assay.eval.fit_combiner
+diff: config/diff_dev.yaml
+combiner_run: runs/20261216T131552Z-c6a317  # written by assay.eval.fit_combiner
 variants:
   stages12: [static, suite]
   stage1: [static]
   stage2: [suite]
+  stages123: [static, suite, diff]              # H2: against stages12
+  stages12_change: [static, suite, diff.change]
+  stages12_consensus: [static, suite, diff.consensus]
+  stages12_issue: [static, suite, diff.issue]
+  stage3: [diff]

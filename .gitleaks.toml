@@ -1,0 +1,10 @@
+# Default rules, plus one exception: the ledger's cache_key is a sha256 of the prompt, not a secret.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "sha256 cache keys in the spending ledger"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^runs/ledger\.jsonl$''']
+regexes = ['''"cache_key":"[0-9a-f]{64}"\}$''']

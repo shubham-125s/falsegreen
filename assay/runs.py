@@ -15,14 +15,19 @@ import yaml
 
 
 def git_sha() -> str:
-    """HEAD commit, suffixed with -dirty when the working tree has uncommitted changes."""
+    """HEAD commit, suffixed with -dirty when anything outside runs/ has uncommitted changes.
+
+    runs/ holds outputs and the ledger, which grow during normal work and are not code."""
     sha = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False
     ).stdout.strip()
     if not sha:
         return "no-commit"
     status = subprocess.run(
-        ["git", "status", "--porcelain"], capture_output=True, text=True, check=True
+        ["git", "status", "--porcelain", "--", ".", ":(exclude)runs"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return f"{sha}-dirty" if status.strip() else sha
 

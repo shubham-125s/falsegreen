@@ -5,11 +5,13 @@ import math
 from pathlib import Path
 
 import pytest
+import yaml
 
 from assay.eval import compare, overlap
 from assay.eval import run as er
+from assay.eval.bootstrap import decide
 from assay.eval.fit_combiner import cross_fit
-from assay.eval.verifiers import B0, Pair, Prediction, StagesVerifier
+from assay.eval.verifiers import B0, REGISTRY, Pair, Prediction, StagesVerifier, split_signals
 from assay.sandbox.docker import RunResult
 from assay.stages.base import StageContext, StageResult
 from assay.stages.combine import CrossFit, Logistic, choose_l2, fit, folds
@@ -150,7 +152,24 @@ def test_compare_gives_the_paired_difference_on_the_same_pairs(tmp_path: Path) -
     ],
 )
 def test_h1_rule_as_pre_registered(d: float, lo: float, hi: float, want: str) -> None:
-    assert compare.h1_rule(d, lo, hi) == want
+    assert decide(d, lo, hi, margin=0.10) == want
+
+
+def test_each_hypothesis_has_one_pair_of_systems_and_its_margin() -> None:
+    assert compare.hypothesis("b0", "stages12") == ("H1", 0.10)
+    assert compare.hypothesis("stages12", "stages123") == ("H2", 0.05)
+    assert compare.hypothesis("b0", "stages123") is None  # exploratory
+    assert compare.hypothesis("stages12", "stages12_consensus") is None
+
+
+def test_every_stage3_variant_is_registered_and_runs_only_its_signals() -> None:
+    cfg = yaml.safe_load(Path("config/verifier_stages.yaml").read_text("utf-8"))
+    fitted = yaml.safe_load(Path("config/combiner.yaml").read_text("utf-8"))["variants"]
+    assert cfg["variants"] == fitted  # a verifier runs exactly what its model was fitted on
+    assert set(fitted) | {"b0"} == set(REGISTRY)
+    assert split_signals(["static", "suite"]) == (["static", "suite"], [])
+    assert split_signals(["static", "diff.issue"]) == (["static"], ["issue"])
+    assert split_signals(["suite", "diff"]) == (["suite"], ["change", "consensus", "issue"])
 
 
 def test_label_files_follow_the_label_rule() -> None:

@@ -31,6 +31,8 @@ class StageResult(BaseModel):
     features: dict[str, float]
     seconds: float = Field(ge=0.0)  # container time, as first measured (also when cached)
     evidence: list[str]
+    usd: float = Field(default=0.0, ge=0.0)  # model cost, as first paid (also when cached)
+    replayed_usd: float = Field(default=0.0, ge=0.0)  # the part of `usd` not spent in this run
 
 
 class Stage(Protocol):

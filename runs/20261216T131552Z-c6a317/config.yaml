@@ -1,0 +1,44 @@
+excluded_features:
+- suite.files_lost
+- suite.share_of_files_compared
+k: 5
+l2_grid:
+- 0.1
+- 0.3
+- 1
+- 3
+- 10
+- 30
+- 100
+- 300
+labels: data/labels/dev.csv
+seed: 20261206
+stage_runs:
+- runs/20261216T012116Z-804f71
+- runs/20261216T124555Z-e8c2cc
+variants:
+  stage1:
+  - static
+  stage2:
+  - suite
+  stage3:
+  - diff
+  stages12:
+  - static
+  - suite
+  stages123:
+  - static
+  - suite
+  - diff
+  stages12_change:
+  - static
+  - suite
+  - diff.change
+  stages12_consensus:
+  - static
+  - suite
+  - diff.consensus
+  stages12_issue:
+  - static
+  - suite
+  - diff.issue

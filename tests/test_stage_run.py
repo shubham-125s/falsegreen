@@ -52,3 +52,21 @@ def test_every_pair_gets_a_line_without_a_label_and_failures_are_kept(tmp_path: 
     assert got[0]["stages"]["fake"]["score"] == 0.5
     assert got[1]["stages"] is None and "no evidence" in got[1]["reason"]
     assert all("label" not in g for g in got)
+
+
+def test_an_image_is_removed_once_after_the_last_pair_of_its_instance(tmp_path: Path) -> None:
+    events: list[str] = []
+
+    class Logged(Fake):
+        def run(
+            self, instance: Instance, candidate: Candidate, context: StageContext
+        ) -> StageResult:
+            events.append(f"{instance.instance_id}/{candidate.submitter}")
+            return super().run(instance, candidate, context)
+
+    pairs = [("s-1", "r", "a"), ("s-2", "r", "a"), ("s-1", "r", "down"), ("s-2", "r", "b")]
+    run_stages(
+        pairs, load, [Logged()], StageContext(), 1, tmp_path / "s.jsonl",
+        instance_done=lambda iid: events.append(f"done {iid}"),
+    )  # fmt: skip
+    assert events == ["s-1/a", "s-1/down", "done s-1", "s-2/a", "s-2/b", "done s-2"]

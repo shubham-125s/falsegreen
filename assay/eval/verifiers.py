@@ -17,10 +17,15 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from assay.data.models import Candidate, Instance
+from assay.eval.peers import PeerPool
+from assay.llm.gateway import Gateway, LedgerEntry
+from assay.llm.routing import RoutingProvider
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
 from assay.stages.base import Stage, StageContext
 from assay.stages.combine import CrossFit
+from assay.stages.diff import SIGNALS, DiffStage
+from assay.stages.probes import ProbeWriter
 from assay.stages.static import StaticStage
 from assay.stages.suite import SuiteStage, suite_executed
 
@@ -42,6 +47,7 @@ class Prediction(BaseModel):
     # Original container time of results served from the cache. Dollars and wall-clock time are
     # measured by the eval runner, never reported by the verifier (pre-registration, Cost).
     replayed_seconds: float = Field(default=0.0, ge=0.0)
+    replayed_dollars: float = Field(default=0.0, ge=0.0)  # same, for cached model replies
 
 
 class Verifier(Protocol):
@@ -94,6 +100,7 @@ class StagesVerifier:
             p_wrong=self.combiner.model_for(pair.instance.instance_id).prob(x),
             verdict="review",
             replayed_seconds=max(0.0, sum(r.seconds for r in got.values()) - executed),
+            replayed_dollars=sum(r.replayed_usd for r in got.values()),
         )
 
 
@@ -108,9 +115,58 @@ def suite_stage(cfg: dict[str, Any], evidence_limit: int = 20) -> SuiteStage:
     )
 
 
+def capped_gateway(run_id: str, max_usd: float | None) -> Gateway:
+    """`max_usd` can lower the run limit of config/budget.yaml, never raise it."""
+    gateway = Gateway.from_config(run_id, provider=RoutingProvider())
+    if max_usd is not None:
+        limit = min(max_usd, gateway.budget.per_run_usd)
+        gateway.budget = gateway.budget.model_copy(update={"per_run_usd": limit})
+    return gateway
+
+
+def run_cost(run_id: str, ledger: Path = Path("runs/ledger.jsonl")) -> dict[str, float]:
+    """Dollars of one run, in total and per instance, from the ledger."""
+    out = {"total": 0.0}
+    for line in ledger.read_text("utf-8").splitlines():
+        e = LedgerEntry.model_validate_json(line)
+        if e.run_id == run_id:
+            for key in ("total", e.instance_id or "no instance"):
+                out[key] = out.get(key, 0.0) + e.cost_usd
+    return {k: round(v, 4) for k, v in sorted(out.items())}
+
+
+def probe_writer(cfg: dict[str, Any], run_id: str) -> ProbeWriter:
+    d = cfg["diff"]
+    return ProbeWriter(
+        capped_gateway(run_id, d.get("max_usd")),
+        d["model"],
+        max_probes=d["max_probes"],
+        max_tokens=d["max_tokens"],
+        effort=d["effort"],
+        max_chars=d["max_chars"],
+    )
+
+
+def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNALS) -> DiffStage:
+    d = cfg["diff"]
+    writer = probe_writer(cfg, run_id)
+    pool = PeerPool(Path(cfg["experiments"]), d["peers"], cfg["seed"])
+    return DiffStage(
+        writer, lambda i, c: pool.peers(i.instance_id, c), signals, d["probe_timeout_s"]
+    )
+
+
 def cached_docker(cfg: dict[str, Any]) -> CachedSandbox:
     docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
     return CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
+
+
+def split_signals(entries: Sequence[str]) -> tuple[list[str], list[str]]:
+    """A variant's entries as (stages 1-2, signals of stage 3). "diff" means all signals."""
+    stages = [e for e in entries if not e.startswith("diff")]
+    if "diff" in entries:
+        return stages, list(SIGNALS)
+    return stages, [e.removeprefix("diff.") for e in entries if e.startswith("diff.")]
 
 
 def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
@@ -119,9 +175,15 @@ def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml"
     run_cfg = yaml.safe_load(Path(cfg["stages"]).read_text("utf-8"))
     models = json.loads((Path(cfg["combiner_run"]) / "outputs" / "models.json").read_text("utf-8"))
     available: dict[str, Stage] = {"static": StaticStage(), "suite": suite_stage(run_cfg)}
+    stages, signals = split_signals(cfg["variants"][name])
+    used = [available[s] for s in stages]
+    if signals:
+        diff_cfg = yaml.safe_load(Path(cfg["diff"]).read_text("utf-8"))
+        diff_cfg["diff"]["max_usd"] = 0  # scoring replays saved replies and never pays for new ones
+        used.append(diff_stage(diff_cfg, f"eval-{name}", signals))
     return StagesVerifier(
         name,
-        [available[s] for s in cfg["variants"][name]],
+        used,
         StageContext(sandbox=cached_docker(run_cfg)),
         CrossFit.model_validate(models[name]),
     )
@@ -129,7 +191,17 @@ def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml"
 
 REGISTRY: dict[str, Callable[[], Verifier]] = {
     "b0": B0,
-    "stages12": partial(stages_verifier, "stages12"),
-    "stage1": partial(stages_verifier, "stage1"),
-    "stage2": partial(stages_verifier, "stage2"),
+    **{
+        name: partial(stages_verifier, name)
+        for name in (
+            "stages12",
+            "stage1",
+            "stage2",
+            "stages123",
+            "stages12_change",
+            "stages12_consensus",
+            "stages12_issue",
+            "stage3",
+        )
+    },
 }

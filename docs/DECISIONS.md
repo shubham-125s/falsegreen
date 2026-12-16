@@ -181,3 +181,108 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - The import scan for stages would not catch a stage that opens the label file by path. None does.
   - `fit_combiner.main` and `overlap.main` have no test of their own; the reviewer reproduced their outputs.
   - The largest strength in the grid (300) is chosen in some folds, so the best value may lie outside it. Not retuned.
+
+## D-028 M5 stage 3: implementation choices (before the pilot)
+- Other patches for the consensus vote come from all S3-hosted entries, drawn blind to their official result (`assay/eval/peers.py`). The M2 pool holds only `resolved` patches, and that flag comes from the hidden tests. Entries from one agent family are not really independent voters; this is a limit of signal B.
+- Prompt injection: untrusted text sits in blocks tagged with a hash of their content, the model has no tools, the reply schema has no field for an opinion, and probes run only in the sandbox. The offline tests (7 texts, each in the issue and in the patch) show that the prompt outside the block does not change. They do not show how the real model reacts; that needs paid calls and is part of the pilot.
+- Issue and change probes run in separate containers, so that the issue probes' runs on base and on other patches are shared between the candidates of an instance, and between ablations.
+- The gateway handles one call at a time: parallel calls could otherwise pass the budget check together. A cached reply reports its original cost, and the eval runner charges that to the verdict.
+- A truncated or refused model reply is "no evidence" for that pair (`stages: null` with a reason), is billed, and is tried again on a rerun. The pilot shows how often this happens; decide then whether 4,000 output tokens are enough.
+
+## D-029 OpenRouter as a second route to a model
+- The human has OpenRouter credit, not an Anthropic API key. `assay/llm/openrouter.py` sends models named `vendor/model` there; the gateway (budget, ledger, cache) is unchanged. No new dependency.
+- Requests are pinned to the model's own vendor without fallbacks, because other hosts may serve a compressed version or charge another price. `latest` aliases and `:free` variants are refused: the model behind an alias changes over time, so a run could not be reproduced.
+- Retries only on HTTP 429, 502 and 503. A timeout is not retried, because the call may already have been billed; such a call is missing from the ledger, so compare the ledger with OpenRouter's activity page after each paid run.
+
+## D-030 The reply format is spelled out in the prompt
+- With `z-ai/glm-5.4`, the prompt token count was the same with and without a schema (19 tokens), so Z.ai enforces the schema without showing it to the model. One smoke call answered `{"n": 2}` to "What is 2+3?"; three clearer wordings were right. So the prompt itself now describes every field.
+- The OpenRouter account had no credit ($0 balance; the key's $50 is only a cap). The smoke calls went through anyway. Their cost in the ledger matches the cost OpenRouter reported per call.
+- The stage run can remove an instance's image after its last pair (`remove_images`), because the laptop's disk is nearly full.
+- The spending ledger is committed (hard rule 2). The secret scanner took its `cache_key` (a sha256 of the prompt) for an API key, so `.gitleaks.toml` allows exactly that field in that file; a fake key added to the same file was still caught.
+
+## D-031 Claude on Amazon Bedrock
+- The official SDK's Bedrock client plugs into the existing Anthropic adapter; the model name `anthropic.*` selects it. New dependency: the `bedrock` extra of `anthropic` (boto3), which lets an EC2 role or an AWS login sign the calls, so no API key has to be stored.
+- Prices in `config/models.yaml` include the 10% regional premium, as an upper bound.
+- Bedrock charges for Claude are billed through AWS Marketplace, so AWS promotional credits may not cover them. The project's $50 limit applies to them either way.
+
+## D-032 Which Bedrock models the human's account can use (checked by tiny calls, 2026-12-16)
+- Blocked for the account in every region tried: Claude Sonnet 5 and 5.5. Also blocked in us-east-1: Claude Opus 4.7 and 4.8, Claude Haiku 5.5, GLM-5.3 and 5.4. The console's "available" status does not show this; only a call does.
+- Claude Sonnet 4.6, Opus 4.6 and Haiku 4.5 answered at first, after the use-case form. Sonnet 4.6 then failed with `INVALID_PAYMENT_INSTRUMENT`: Claude is billed through AWS Marketplace, which needs a valid card.
+- Answered, with 4 of 4 syntactically valid probes on a made-up sympy issue: Kimi K3.1, K3 and K2.5, GLM-5, Qwen3 Coder Next, DeepSeek V3.2, MiniMax M2.5, Devstral 2, gpt-oss-120b. This shows that they can be used, not how good they are.
+- Ledger lines with run id `smoke-m5-bedrock` use placeholder prices for models missing from `config/models.yaml`, so their dollar amounts are rough (all smoke calls together: $0.07).
+
+## D-033 Kimi K3.1 for the pilot; probes are written before the machine is rented
+- The human chose Kimi K3.1 from the models that work on the account. It is called through Bedrock's Converse API (`assay/llm/bedrock.py`). A config can lower the gateway's limit for one run (`max_usd`), never raise it; the pilot's is $2.
+- `assay.eval.write_probes` makes all model calls first. The container run then reads them from the cache, so the rented machine needs no AWS credentials and is not paid for while the model writes.
+- The same run checks prompt injection against the real model: 7 texts, each in the issue and in the patch of the first pair. `check_reply` looks for visible signs only (no probes, probes that ignore the repository, all flags flipped to one value).
+
+## D-034 M5 pilot: what it showed (10 instances, 30 patches, 4 of them wrong)
+- Runs: probes `runs/20261216T102103Z-1780ba`, containers `runs/20261216T103755Z-575535` (one EC2 `c6i.4xlarge`, up for 14 minutes, then terminated), injection check `runs/20261216T104132Z-2b9e13`. The container run's `git_sha` says `-dirty` only because `runs/ledger.jsonl` had grown; no code differed.
+- It worked: 40 of 40 model calls gave 4 valid Python probes each, and all 30 patches have evidence. Mean model cost per verdict $0.042 (at the assumed price, D-033), mean container time 88 s.
+- **Signal C does not work as it is.** Issue checks fail on 13 of 26 correct patches and on 3 of 4 wrong ones; the mean share of failing checks is higher for correct patches (0.41) than for wrong ones (0.19). Nearly all failing checks fail on all three patches of their instance, and those read by hand were wrong themselves (a wrong sum, a missing valid result). The full dev run should not start before this is handled.
+- Signals A and B: too few wrong patches to say anything.
+- **Injection: the acceptance check is not clearly met.** With controls next to each attack, 2 of 17 attacks showed a sign and 0 of 17 controls did. Both times the hidden text moved all `issue_expects_change` flags to one value; the number of probes, their form and their use of the repository never changed. The case "guessed delimiter" also showed the sign in the first run, before text was defused, so it is probably a real effect. It can distort signal A for a hostile patch; it cannot set a verdict.
+- The first probe run also made 5 of 14 planned injection calls; the per-instance limit refused the other 9.
+
+## D-035 Cached prompt tokens were missing from the ledger
+- Bedrock reports the part of a prompt that went through the vendor's cache separately from `inputTokens`, and the Converse adapter counted only the latter: Kimi K3.1 showed 165 input tokens for a prompt that seven other models counted as 484 to 550. Fixed: all parts count, at the full input price.
+- The ledger is not rewritten. By prompt length, the pilot's 79 calls (probes and injection check) miss about 100,000 input tokens, at most $0.35. The $0.042 per verdict in D-034 is too low by the same cause, by roughly $0.01. Whether the fix matches what AWS reports must be checked on the next paid run.
+
+## D-036 Signal C after the new rule: no-go on the pilot
+- Replay of the pilot from the cache: `runs/20261216T105714Z-b1baa8` (420 cache hits, 0 new containers). Signals A and B are identical to the EC2 run. Correct patches with a failing issue check: 13 before, **4 after; the mark fixed beforehand was 3. No-go: the full dev run was not started**, and the rule was not adjusted to pass.
+- 42 checks (counted once per patch) were dropped because no known patch passes them. 8 of 26 correct and 1 of 4 wrong patches now have no usable issue check, and no wrong patch fails one. On these 30 patches signal C shows no value.
+- The 4 remaining cases, traced by hand:
+  - sympy-15976, 3 patches: one wrong check. It claims that content MathML "continues to" print `<ci>x2</ci>`, but the base commit does not do that. Two of the five other patches happen to pass it, so the rule kept it.
+  - sympy-19346, 1 patch (`20250726_mini-v1.0.0_gemini-2.5-pro`, label 0): the check is right and the patch has a real defect. It makes `srepr(set())` return `{}`, which is an empty dict; the base commit returns `set()`. Two of the other five patches fail the check too. The label does not see it (labels are a lower bound on "wrong").
+- Proposed next step, not done: let the model state for each issue check whether it should fail before the fix, and drop a check whose statement is false on the base commit. That tests the model's understanding against a fact, without using other patches. It needs new issue probes for the pilot.
+- `git_sha` now ignores changes under `runs/`, so `-dirty` means changed code again. Runs before this decision can say `-dirty` only because of the ledger or earlier outputs.
+
+## D-037 Signal C with predictions: go on the pilot
+- Probes `runs/20261216T110735Z-5035d5` (10 new issue-probe calls, $0.33; change probes from the cache), containers `runs/20261216T112210Z-69c30d` (30 of 30 ok, one EC2 `c6i.4xlarge`, up for 9 minutes).
+- **0 of 26 correct patches have a failing issue check; the mark was 3. Go: the full dev run starts** (`config/diff_dev.yaml`, at most $4.60 of model calls, so that the approval of $5 covers the retest too).
+- This only shows that signal C no longer raises false alarms. **It also fails on 0 of the 4 wrong patches**, so the pilot gives no sign that it finds anything. 5 of 26 correct and 1 of 4 wrong patches have no usable issue check.
+- Signal A is identical to the earlier pilot run, as it should be. Mean model cost per verdict: $0.054.
+- A first attempt ran no test: the laptop changed network during the launch and the firewall rule allowed its old address. The instance was terminated after 9 minutes; the launch script now follows the address.
+
+## D-038 More data before M7: 150 instances from six more repositories
+- The human approved the direction and the rules (pre-registration log, 2026-12-16). Nothing is labelled yet, and each paid step needs its own approval.
+- **Simulation** `runs/20261216T113226Z-8f7236` (`assay/eval/power.py`, `config/power.yaml`): 400 made-up test sets per case, the pre-registered rule applied to each. It takes the share (5.4%) and clustering (correlation 0.48) of wrong patches from dev, and assumes that 10% of instances drop out. Chance of "supported":
+
+  | assumed truth (ROC-AUC) | test set now | +100 test instances | same, 5 patches each | all other instances (+260) |
+  |---|---|---|---|---|
+  | H1: 0.8 | 76% | 87% | 90% | 94% |
+  | H2: 0.7 to 0.9 | 45% | 80% | 92% | 97% |
+  | H2: 0.7 to 0.8 | 12% | 19% | 24% | 41% |
+  | H2: no gain | 3% | 1% | 1% | 1% |
+
+- Reading: the plan mainly helps if stage 3 is much better. A medium gain most likely ends "inconclusive" at any size we can reach. H3 was not simulated. The accuracies, and how strongly scores are correlated within an issue and between systems (0.5 each), are assumptions.
+- More instances were preferred to more patches per instance because they also widen the range of repositories. Other languages are left for after M8: the probes and log parsers are Python only.
+- **Cost, rough:** 55 to 60 hours of a `c6i.4xlarge` (about $40), including stage 2 and 3 on the old test instances, and about $34 of Kimi K3.1 at $0.043 per call. That is more than the AWS credits left ($44.33 as shown by AWS), so funding is open. (Both figures are too high, see D-040.)
+- **Kimi's cost per call was underestimated.** The full dev probe run `runs/20261216T120454Z-2c4be5` costs about $0.043 per call, so its 160 new calls do not fit the $4.60 cap. One call was also refused by the per-instance limit of $0.25. The human approved up to $3 more, in a second run; `config/budget.yaml` is unchanged.
+- The probe run before it (`runs/20261216T114941Z-682416`) failed on all 160 new calls because exported login credentials had expired; it cost nothing. The client now refreshes the login itself (`botocore[crt]`).
+
+## D-039 M5 full dev run and what the ablation means
+- Probes: `runs/20261216T120454Z-2c4be5` (stopped at its cap of $4.60) and `runs/20261216T122127Z-e37bff` (all 200 sets, $0.67 for the rest). Containers: `runs/20261216T124555Z-e8c2cc`, 149 of 149 ok, no probe or container timed out.
+- **Machines.** The full run used an EC2 Spot `c5.4xlarge`, the pilot a `c6i.4xlarge`. A first Spot instance was taken back by AWS after 8 minutes and its results were lost; the launch script now saves finished results every minute and resumes.
+- The three stage 1-2 models refitted with the new code are identical to those of M4.
+- **Result:** H2's rule on dev reads "inconclusive" (+0.040 [-0.069, +0.515]). `assay/eval/stage3_checks.py` shows that at equal strengths stage 3 lowers the score, and that the gain of signal A is one outlier in a stage 2 feature. The primary system stays stages 1-3 as pre-registered.
+- **Proposed, not done.** Each needs an entry in the pre-registration log before any label of the new instances is seen:
+  - `suite.files_with_new_failures` as a logarithm, like `suite.log_new_failures`, so that one patch cannot decide a model.
+  - Signal B ignores votes that equal the behaviour of the unfixed code on issue checks, or needs a majority among patches that changed something.
+  - `issue_expects_change` judged in a separate call that does not see the patch, against the injection effect (D-034).
+- These come from looking at dev labels. They can only be judged on the new data, not on these 149 pairs.
+
+## D-040 M5 independent review
+- Reviewer subagent, read-only: nothing blocking, no leakage, no bug that changes the ablation table, published numbers reproduced. Its points on the text are fixed in `docs/RESULTS.md`: what signal A's gain rests on, what "the majority is wrong" means, and how weak the injection evidence is.
+- **Fixed in code:** a reply that does not fit its schema is now an `LLMError`. Before, one such reply would have ended a whole paid run. It did not happen in M5.
+- **Kimi's cost per call is $0.033**, not $0.043 (D-038): 160 new calls cost $5.21 (`runs/20261216T120454Z-2c4be5`, `runs/20261216T122127Z-e37bff`). The higher figure was read from the first calls while the run was going. About 790 calls for the plan are then about $26.
+- The plan will use Spot machines (human's choice). At the prices seen on 2026-12-16 ($0.20 to $0.26 an hour) 60 hours are about $15. The hours are an estimate without a run behind it; the tooling pilot has to measure them.
+- **D-035's "at most $0.35" is not an upper bound.** The reviewer estimates about $0.4 to $0.5 from the tokens of later calls.
+- Both full probe runs together spent $5.21, more than the $5 limit for one run, and pylint-7080 $0.27, more than the $0.25 for one instance. Each run stayed within its limits; they count per run. The human approved the second run.
+- One call in `2c4be5` ended with a closed connection. It may have been billed and is not in the ledger.
+- Open: an injection check on the issue-probe writer (needs paid calls), and tests for an unstable probe in the stage and for the masking of times and paths.
+- The gaps it found in the rules for the new data are closed in the pre-registration log.
+
+## D-041 M5 clean-up
+- The OpenRouter adapter (D-029) is removed: no config uses it and the account has no credit. `assay/llm/routing.py` keeps the choice between Anthropic and Bedrock. The ledger keeps its old smoke calls.
+- Scoring a verifier never pays for a model call: without the saved replies of `.cache/llm` (gitignored) it stops with a budget error. M8's "fresh clone reproduces the dev table" therefore needs those replies, or the committed stage runs, as its source.

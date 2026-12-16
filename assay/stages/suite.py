@@ -32,6 +32,13 @@ SUITES = {
 }
 _FILE = re.compile(r"^ASSAY_FILE_END (\S+) (\d+) (\d+)$")
 _BEGIN = "ASSAY_FILE_BEGIN "
+SETUP = (  # part of the cache key: any edit discards every cached stage 2 run
+    "source /opt/miniconda3/bin/activate\n"
+    "conda activate testbed\n"
+    "cd /testbed\n"
+    "git config --global --add safe.directory /testbed\n"
+    f"{PIP_OFFLINE}-e . </dev/null\n"
+)
 LOST = (124, 137)  # `timeout` expired, or the process was killed (memory): no evidence
 
 
@@ -54,11 +61,7 @@ def suite_script(
             " | sort > /tmp/files\n"
         )
     return (
-        "source /opt/miniconda3/bin/activate\n"
-        "conda activate testbed\n"
-        "cd /testbed\n"
-        "git config --global --add safe.directory /testbed\n"
-        f"{PIP_OFFLINE}-e . </dev/null\n"
+        f"{SETUP}"
         f"{listing}"
         # the patch cannot hide a regression by editing the tests that would show it
         f"xargs -a /tmp/files git checkout {base} -- || {{ echo ASSAY_NO_TESTS; exit 98; }}\n"

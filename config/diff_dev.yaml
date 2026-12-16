@@ -1,0 +1,21 @@
+# M5: stage 3 on every labelled dev pair (never the test set). Same settings as config/diff_pilot.yaml.
+# Run: python -m assay.eval.write_probes, then python -m assay.eval.stage_run, both with this file.
+stages: [diff]
+diff:                # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16
+  model: global.moonshotai.kimi-k3.1   # on Amazon Bedrock (D-033)
+  max_usd: 3.0       # second probe run; the first had 4.6 (D-038). Can only lower config/budget.yaml
+  effort: low
+  max_tokens: 4000   # per call, thinking included
+  max_probes: 4      # per call
+  max_chars: 20000   # of the issue and of the patch
+  peers: 5           # other patches per candidate, drawn without looking at their result
+  probe_timeout_s: 60
+labels: data/labels/dev.csv   # read for the list of pairs only; labels are not used
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206
+docker: docker
+memory: 2g
+cpus: "2"
+cache: runs/cache
+remove_images: true  # after the last pair of an instance: the laptop has about 11 GB free

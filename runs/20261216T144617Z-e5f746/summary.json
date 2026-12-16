@@ -1,0 +1,17 @@
+{
+  "cache_misses": 0,
+  "patches": {
+    "label 0": 45,
+    "label 1": 6
+  },
+  "probes_against_a_patch": {
+    "label 0: majority behaves like the unfixed code": 71,
+    "label 0: majority changed the behaviour": 18,
+    "label 1: majority behaves like the unfixed code": 11,
+    "label 1: majority changed the behaviour": 2
+  },
+  "valid_issue_checks_per_patch": {
+    "most other patches fail": 59,
+    "they do not": 259
+  }
+}
