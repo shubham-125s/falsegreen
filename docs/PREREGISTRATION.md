@@ -116,3 +116,8 @@ Changes to how labels are built, made during the M1 pilot, before any verifier e
   - An issue probe counts only if at least 3 other patches give a stable result on it, and at least one known patch (the candidate or another one) passes it. A check that no known patch passes is evidence about the check, not about the candidate; it is dropped and counted. Cost of the rule: if every known patch is wrong in the same way, signal C stays silent.
   - Signal C therefore needs the other patches too, also when it is used alone. They are drawn as before, blind to their official result.
   - Go/no-go for the full dev run, fixed now: on the pilot, at most 3 of the 26 correct patches may have `issue_failed` above 0. Otherwise the full run does not start.
+- 2026-12-16: second change to signal C after its no-go (D-036), written before any new issue probe exists. Not blind: the same 30 pilot patches and their labels are known.
+  - For each issue probe the model also states `fails_before_fix`: should this check fail on the code as it is before any fix? The probe runs on base anyway. If the statement is false there, the model misread the code and the probe is dropped for signal C and counted. The rule of the entry above (at least 3 other results, at least one known patch passes) stays.
+  - The issue prompt also says to let the script compute expected numbers instead of working them out by hand.
+  - Change probes, signal A and signal B keep their definitions. Issue probes are written again for every instance, so signal B changes where it uses them.
+  - Go/no-go as before, on the same pilot: at most 3 of the 26 correct patches may have `issue_failed` above 0. If it is missed again, signal C is reported as not working and is not changed a third time.
