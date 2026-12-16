@@ -19,7 +19,11 @@ from assay.eval import metrics as m
 from assay.runs import new_run, write_summary
 
 # (baseline, system): the only comparisons that are primary; all others are exploratory (95%)
-HYPOTHESES = {("b0", "stages12"): ("H1", 0.10), ("stages12", "stages123"): ("H2", 0.05)}
+HYPOTHESES = {
+    ("b0", "stages12"): ("H1", 0.10),
+    ("stages12", "stages123"): ("H2", 0.05),
+    ("b1", "cascade"): ("H3", -0.05),
+}
 Metric = Callable[[Sequence[int], Sequence[float]], float]
 
 
@@ -28,14 +32,19 @@ def hypothesis(baseline: str, system: str) -> tuple[str, float] | None:
     return HYPOTHESES.get((baseline, system))
 
 
-def _load(run: Path) -> tuple[list[tuple[str, str, int]], list[float]]:
+def load_run(run: Path) -> tuple[list[tuple[str, str, int]], list[float], list[float]]:
+    """(instance, submitter, label), P(wrong) and dollars of every pair of an eval run."""
+
     def rows(name: str) -> list[dict[str, str]]:
         with (run / "outputs" / name).open(encoding="utf-8", newline="") as f:
             return list(csv.DictReader(f))
 
-    p = {(r["instance_id"], r["submitter"]): float(r["p_wrong"]) for r in rows("predictions.csv")}
+    p = {
+        (r["instance_id"], r["submitter"]): (float(r["p_wrong"]), float(r["dollars"]))
+        for r in rows("predictions.csv")
+    }
     keys = sorted((r["instance_id"], r["submitter"], int(r["label"])) for r in rows("labels.csv"))
-    return keys, [p[k[0], k[1]] for k in keys]
+    return keys, [p[k[0], k[1]][0] for k in keys], [p[k[0], k[1]][1] for k in keys]
 
 
 def compare(
@@ -44,8 +53,8 @@ def compare(
     """other - base per metric, and the PR-AUC of `other` itself. Only a primary comparison
     gets the Bonferroni-adjusted level (pre-registration, Multiplicity)."""
     level = bs.PRIMARY if primary else bs.SECONDARY
-    keys, s0 = _load(base)
-    keys1, s1 = _load(other)
+    keys, s0, _ = load_run(base)
+    keys1, s1, _ = load_run(other)
     if keys != keys1:
         raise ValueError(f"{base} and {other} do not score the same labelled pairs")
     y = [k[2] for k in keys]
@@ -111,7 +120,13 @@ def main(argv: Sequence[str]) -> Path:
         if about:
             name, margin = about
             d = got["PR-AUC"]
-            summary[f"{name.lower()}_rule_applied_to_dev"] = bs.decide(d.point, d.lo, d.hi, margin)
+            if name == "H3":
+                cost, cost0 = (m.per_verdict(load_run(x)[2]) for x in (r, base))
+                summary["cost_share"] = cost / cost0
+                rule = bs.decide_cheaper(d.lo, d.hi, margin, cost / cost0)
+            else:
+                rule = bs.decide(d.point, d.lo, d.hi, margin)
+            summary[f"{name.lower()}_rule_applied_to_dev"] = rule
     (run_dir / "report").mkdir()
     (run_dir / "report" / "comparison.md").write_text("\n".join(lines + values) + "\n", "utf-8")
     write_summary(run_dir, summary)

@@ -23,6 +23,7 @@ class StageError(RuntimeError):
 @dataclass(frozen=True)
 class StageContext:
     sandbox: Sandbox | None = None  # execution stages only
+    evidence: tuple[str, ...] = ()  # of the stages before this one, as "stage: line"
 
 
 class StageResult(BaseModel):

@@ -16,6 +16,7 @@ variants:            # primary: stages12 (H1) and stages123 (H2); the others are
   stages12_consensus: [static, suite, diff.consensus]
   stages12_issue: [static, suite, diff.issue]
   stage3: [diff]
+  stages12_judge: [static, suite, judge]        # M6: what the cascade uses for escalated pairs
 excluded_features:   # they measure how fast the machine was, not the patch
   - suite.files_lost
   - suite.share_of_files_compared

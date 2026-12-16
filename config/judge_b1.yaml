@@ -1,0 +1,11 @@
+# B1: the LLM-as-judge baseline, on every labelled dev pair.
+judge:               # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16 (M6)
+  model: global.moonshotai.kimi-k3.1
+  max_usd: 3.0       # for one run; can only lower the limit in config/budget.yaml
+  effort: low
+  max_tokens: 4000   # thinking included
+  max_chars: 20000   # of the issue, of the patch and of the evidence
+labels: data/labels/dev.csv   # read for the list of pairs only; labels are not used
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206

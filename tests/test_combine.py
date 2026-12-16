@@ -158,6 +158,7 @@ def test_h1_rule_as_pre_registered(d: float, lo: float, hi: float, want: str) ->
 def test_each_hypothesis_has_one_pair_of_systems_and_its_margin() -> None:
     assert compare.hypothesis("b0", "stages12") == ("H1", 0.10)
     assert compare.hypothesis("stages12", "stages123") == ("H2", 0.05)
+    assert compare.hypothesis("b1", "cascade") == ("H3", -0.05)
     assert compare.hypothesis("b0", "stages123") is None  # exploratory
     assert compare.hypothesis("stages12", "stages12_consensus") is None
 
@@ -166,7 +167,7 @@ def test_every_stage3_variant_is_registered_and_runs_only_its_signals() -> None:
     cfg = yaml.safe_load(Path("config/verifier_stages.yaml").read_text("utf-8"))
     fitted = yaml.safe_load(Path("config/combiner.yaml").read_text("utf-8"))["variants"]
     assert cfg["variants"] == fitted  # a verifier runs exactly what its model was fitted on
-    assert set(fitted) | {"b0"} == set(REGISTRY)
+    assert set(fitted) | {"b0", "b1", "cascade"} == set(REGISTRY)
     assert split_signals(["static", "suite"]) == (["static", "suite"], [])
     assert split_signals(["static", "diff.issue"]) == (["static"], ["issue"])
     assert split_signals(["suite", "diff"]) == (["suite"], ["change", "consensus", "issue"])

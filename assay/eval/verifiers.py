@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -22,9 +23,10 @@ from assay.llm.gateway import Gateway, LedgerEntry
 from assay.llm.routing import RoutingProvider
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
-from assay.stages.base import Stage, StageContext
+from assay.stages.base import Stage, StageContext, StageResult
 from assay.stages.combine import CrossFit
 from assay.stages.diff import SIGNALS, DiffStage
+from assay.stages.judge import JudgeStage
 from assay.stages.probes import ProbeWriter
 from assay.stages.static import StaticStage
 from assay.stages.suite import SuiteStage, suite_executed
@@ -73,11 +75,23 @@ class B0:
         )
 
 
+def run_in_order(
+    stages: Sequence[Stage], pair: Pair, context: StageContext
+) -> dict[str, StageResult]:
+    """Every stage sees the evidence of the ones before it."""
+    got: dict[str, StageResult] = {}
+    for s in stages:
+        got[s.name] = r = s.run(pair.instance, pair.candidate, context)
+        lines = tuple(f"{s.name}: {line}" for line in r.evidence)
+        context = replace(context, evidence=context.evidence + lines)
+    return got
+
+
 class StagesVerifier:
     """Runs the stages and turns their features into P(wrong).
 
     An instance the combiner was trained on is scored by the fold model that left it out. The
-    verdict is always `review`: the two thresholds are set in M6 (pre-registration)."""
+    verdict is always `review`: only the cascade has thresholds (config/router.yaml)."""
 
     def __init__(
         self, name: str, stages: Sequence[Stage], context: StageContext, combiner: CrossFit
@@ -91,7 +105,7 @@ class StagesVerifier:
 
     def predict(self, pair: Pair) -> Prediction:
         before = self._executed()
-        got = {s.name: s.run(pair.instance, pair.candidate, self.context) for s in self.stages}
+        got = run_in_order(self.stages, pair, self.context)
         executed = self._executed() - before
         x = {f"{n}.{f}": v for n, r in got.items() for f, v in r.features.items()}
         return Prediction(
@@ -102,6 +116,59 @@ class StagesVerifier:
             replayed_seconds=max(0.0, sum(r.seconds for r in got.values()) - executed),
             replayed_dollars=sum(r.replayed_usd for r in got.values()),
         )
+
+
+class B1:
+    """The LLM-as-judge baseline: one call, issue and patch only, P(wrong) used as stated."""
+
+    name = "b1"
+
+    def __init__(self, judge: JudgeStage) -> None:
+        self.judge = judge
+
+    def predict(self, pair: Pair) -> Prediction:
+        r = self.judge.run(pair.instance, pair.candidate, StageContext())
+        return Prediction(
+            instance_id=pair.instance.instance_id,
+            submitter=pair.candidate.submitter,
+            p_wrong=r.score,
+            verdict="review",
+            replayed_dollars=r.replayed_usd,
+        )
+
+
+class Router(BaseModel):
+    """The frozen thresholds of config/router.yaml, written by assay.eval.fit_router."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    escalate_at: float
+    t_trust: float
+    t_reject: float
+    commit: str
+    run: str
+
+    def verdict(self, p: float) -> Verdict:
+        if p >= self.t_reject:
+            return "reject"
+        return "trust" if p < self.t_trust else "review"
+
+
+class Cascade:
+    """Stages 1-2 for every pair; the judge only for pairs they find suspicious enough."""
+
+    name = "cascade"
+
+    def __init__(self, cheap: Verifier, full: Verifier, router: Router) -> None:
+        self.cheap, self.full, self.router = cheap, full, router
+
+    def predict(self, pair: Pair) -> Prediction:
+        first = got = self.cheap.predict(pair)
+        if first.p_wrong >= self.router.escalate_at:
+            # `full` replays stages 1-2 from the cache; their time is already counted in `first`
+            got = self.full.predict(pair).model_copy(
+                update={"replayed_seconds": first.replayed_seconds}
+            )
+        return got.model_copy(update={"verdict": self.router.verdict(got.p_wrong)})
 
 
 def suite_stage(cfg: dict[str, Any], evidence_limit: int = 20) -> SuiteStage:
@@ -156,6 +223,18 @@ def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNAL
     )
 
 
+def judge_stage(cfg: dict[str, Any], run_id: str, max_usd: float | None = None) -> JudgeStage:
+    j = cfg["judge"]
+    return JudgeStage(
+        capped_gateway(run_id, j["max_usd"] if max_usd is None else max_usd),
+        j["model"],
+        max_tokens=j["max_tokens"],
+        effort=j["effort"],
+        max_chars=j["max_chars"],
+        with_evidence=bool(cfg.get("evidence_from")),
+    )
+
+
 def cached_docker(cfg: dict[str, Any]) -> CachedSandbox:
     docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
     return CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
@@ -176,6 +255,9 @@ def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml"
     models = json.loads((Path(cfg["combiner_run"]) / "outputs" / "models.json").read_text("utf-8"))
     available: dict[str, Stage] = {"static": StaticStage(), "suite": suite_stage(run_cfg)}
     stages, signals = split_signals(cfg["variants"][name])
+    if "judge" in stages:  # max_usd 0: scoring replays saved replies and never pays for new ones
+        judge_cfg = yaml.safe_load(Path(cfg["judge"]).read_text("utf-8"))
+        available["judge"] = judge_stage(judge_cfg, f"eval-{name}", max_usd=0)
     used = [available[s] for s in stages]
     if signals:
         diff_cfg = yaml.safe_load(Path(cfg["diff"]).read_text("utf-8"))
@@ -189,8 +271,23 @@ def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml"
     )
 
 
+def b1(config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
+    cfg = yaml.safe_load(config.read_text("utf-8"))
+    return B1(judge_stage(yaml.safe_load(Path(cfg["b1"]).read_text("utf-8")), "eval-b1", max_usd=0))
+
+
+def cascade(router: Path = Path("config/router.yaml")) -> Verifier:
+    return Cascade(
+        stages_verifier("stages12"),
+        stages_verifier("stages12_judge"),
+        Router.model_validate(yaml.safe_load(router.read_text("utf-8"))),
+    )
+
+
 REGISTRY: dict[str, Callable[[], Verifier]] = {
     "b0": B0,
+    "b1": b1,
+    "cascade": cascade,
     **{
         name: partial(stages_verifier, name)
         for name in (
@@ -202,6 +299,7 @@ REGISTRY: dict[str, Callable[[], Verifier]] = {
             "stages12_consensus",
             "stages12_issue",
             "stage3",
+            "stages12_judge",
         )
     },
 }
