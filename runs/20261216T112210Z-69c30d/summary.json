@@ -1,0 +1,16 @@
+{
+  "cache_hits": 330,
+  "cache_misses": 90,
+  "counts": {
+    "ok": 30
+  },
+  "executed_seconds": 704.9,
+  "harness": "assay-sandbox-2 --network none --memory=2g --cpus=2 --pids-limit=1024 --cap-drop=ALL --security-opt=no-new-privileges",
+  "instances": {
+    "pylint-dev/pylint": 1,
+    "pytest-dev/pytest": 2,
+    "sympy/sympy": 7
+  },
+  "pairs": 30,
+  "workers": 8
+}

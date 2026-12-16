@@ -236,3 +236,10 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - sympy-19346, 1 patch (`20250726_mini-v1.0.0_gemini-2.5-pro`, label 0): the check is right and the patch has a real defect. It makes `srepr(set())` return `{}`, which is an empty dict; the base commit returns `set()`. Two of the other five patches fail the check too. The label does not see it (labels are a lower bound on "wrong").
 - Proposed next step, not done: let the model state for each issue check whether it should fail before the fix, and drop a check whose statement is false on the base commit. That tests the model's understanding against a fact, without using other patches. It needs new issue probes for the pilot.
 - `git_sha` now ignores changes under `runs/`, so `-dirty` means changed code again. Runs before this decision can say `-dirty` only because of the ledger or earlier outputs.
+
+## D-037 Signal C with predictions: go on the pilot
+- Probes `runs/20261216T110735Z-5035d5` (10 new issue-probe calls, $0.33; change probes from the cache), containers `runs/20261216T112210Z-69c30d` (30 of 30 ok, one EC2 `c6i.4xlarge`, up for 9 minutes).
+- **0 of 26 correct patches have a failing issue check; the mark was 3. Go: the full dev run starts** (`config/diff_dev.yaml`, at most $4.60 of model calls, so that the approval of $5 covers the retest too).
+- This only shows that signal C no longer raises false alarms. **It also fails on 0 of the 4 wrong patches**, so the pilot gives no sign that it finds anything. 5 of 26 correct and 1 of 4 wrong patches have no usable issue check.
+- Signal A is identical to the earlier pilot run, as it should be. Mean model cost per verdict: $0.054.
+- A first attempt ran no test: the laptop changed network during the launch and the firewall rule allowed its old address. The instance was terminated after 9 minutes; the launch script now follows the address.
