@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M4, not started (M3 complete)
-**Last session:** 2026-12-14, M3 closed on branch `m3`
+**Current milestone:** M4 complete on branch `m4`; M5 is next
+**Last session:** 2026-12-16, M4 closed on branch `m4`
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -27,30 +27,38 @@
   - `make eval VERIFIER=b0` reproduces the same report twice: **met**. `runs/20261214T174345Z-deae51` and `runs/20261214T174449Z-c1a9ca`: report, plots, predictions, labels and `summary.json` byte-identical.
   - The report states sample size and flags intervals too wide to conclude: **met** (B0's PR-AUC and ECE intervals are flagged).
 - M3 review: independent reviewer subagent; criteria met, no leakage. Fixes in `446840b`; deferred items in D-023.
+- M4 verifier stages 1-2 (D-024 to D-026):
+  - `assay/stages/`: common `Stage` interface, stage 1 (static features), stage 2 (whole existing suite on base and patch), combiner (L2 logistic regression, pure Python). `assay/eval/`: batch run, combiner fit, stage verifiers, paired comparison, label-overlap check.
+  - Commands: `make eval VERIFIER=stages12` (also `stage1`, `stage2`); `uv run python -m assay.eval.compare runs/<b0> runs/<other> ...`.
+  - Dev result: no clear gain over B0 (`docs/RESULTS.md`). PR-AUC 0.092 against 0.054, difference +0.039 [-0.007, +0.192]. Development figures only.
+- M4 acceptance:
+  - Stage unit tests with fake sandbox results: **met** (`tests/test_stages.py`, `tests/test_stage_run.py`, `tests/test_combine.py`); no stage can import gold data (`tests/test_stages_no_gold.py`).
+  - Report on dev with CIs and an honest verdict on H1 in `docs/RESULTS.md`: **met** (dev reads "inconclusive"; H1 is decided in M7).
+  - Coefficients saved: **met** (`runs/20261216T022403Z-269d0d/outputs/coefficients.csv`).
 
 ## In progress
-- Nothing. M4 has not been started.
+- Nothing. M5 has not been started.
 
 ## Blocked / questions for the human
-- Before M7: an uncached rerun of the gold extended runs of 8 sympy instances (the 7 in official mode plus sympy-13757) on one worker, to check whether `e_mode` depends on the machine (D-021). Needs Docker time, so it fits with the next EC2 session.
-- Before M4: where heavy runs go. The laptop allows 1 container at a time; EC2 ran 8 (D-021). M4, M5 and M7 are run-heavy.
+- Before M7: is the sample large enough? Dev has 8 wrong patches from 5 instances, and every interval is too wide to decide anything. If the test split is similar, H1 will most likely end "inconclusive". Options: accept that, raise K (more patches per instance), or add repositories. Any change must be logged as a deviation before the test run.
+- Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
 LLM spend: $0.00 of $50.00 (no `runs/ledger.jsonl` yet; no real model call made).
-EC2 compute for M2 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
+EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations
 - Labels are a lower bound on "wrong": breakage outside E's directories is not seen.
 - `psf/requests` is excluded as `gold_broken` (no network for httpbin.org). No local httpbin (D-022), so findings cover sympy, pytest and pylint.
-- Timeouts depend on the machine: 7 dev instances fell back to the official test files after a gold timeout (`e_mode = official`), and the cache mixes results executed on three machines (D-021). A sensitivity check is not run.
+- Timeouts depend on the machine: 7 dev instances fell back to the official test files after a gold timeout (`e_mode = official`), and the cache mixes results executed on three machines (D-021). Checked in M4: two of them finish in time on a quiet machine (D-026).
 - Docker Desktop on WSL can hang under memory pressure (D-018); runs that never finish are `infra_error`, never labels, and are retried.
 - From the M2 review (D-021): the cache key uses the image tag, not its digest; `git_sha` marks a run `-dirty` for untracked outputs as well as code edits; no test covers the pilot turning a failed job into an `infra_error` row.
-- From the M3 review (D-023): dollars and seconds per verdict are self-reported by the verifier, not taken from the ledger and the wall clock as pre-registered (to fix in M4, before the first verifier with a real cost); the labels path is not checked against the test split; `make report` on a run made before `446840b` rewrites that run's report in the newer format.
+- From the M3 review (D-023): the labels path is not checked against the test split; `make report` on a run made before `446840b` rewrites that run's report in the newer format.
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. `/start` (M4: verifier stages 1-2, static features plus full-suite run; must beat B0 on dev or write the negative result down). First decide where heavy runs go (see Blocked). First task inside M4: ledger dollars and wall-clock seconds in the eval harness (D-023).
+1. `/start` (M5). The stage 1-2 combiner is the baseline that stage 3 must improve (H2).
 2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
-3. The laptop's cache (`runs/cache/`, 422 results) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
+3. The laptop's cache (`runs/cache/`, 783 results, including every stage 2 run on dev) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
 
 Working agreements: the human delegated full control (D-019); commit after each green step with a Conventional Commit subject **and** a description body, with no AI/Claude attribution lines; never raise `config/budget.yaml`; ask before anything that costs money (for example EC2).

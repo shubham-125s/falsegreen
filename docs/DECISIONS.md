@@ -149,3 +149,23 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - `average_precision` is NaN when every pair in a resample is wrong (sklearn gives 1.0). With 8 wrong of 149 on dev it never happens; it would only add to the undefined count.
   - `config.labels` is not checked against the test split. The M7 run will need an explicit test-split path; `tests/test_leakage.py` still forbids any other code from reading the splits folder.
   - Equal-mass ECE bins split tied scores by the canonical (instance_id, submitter) order (above), so a bin boundary can fall inside a tie.
+
+## D-024 M4 stage 2: the whole suite, on EC2, and files that run out of time
+- **What runs.** Every test file that exists at the base commit, one process per file, twice on base and once with the patch. A new failure counts only if a rerun of the failing files with the patch shows it again. Test files are reset to the base commit after the patch, so a patch cannot hide a regression by editing tests.
+- **Trial first** (`runs/20261215T094834Z-cddc3b`, one instance per repo, chosen without labels): every file of all three suites finished, the slowest in 991 s. So no test is left out and no sampling rule was needed.
+- **Full dev run** on one EC2 `c6i.4xlarge` with 8 containers (paid from the human's AWS credits): `runs/20261215T104424Z-583aa0`, evidence for all 149 pairs.
+- **Lost files.** Under load, three slow sympy files (`test_ode.py`, `test_single.py`, `test_partfrac.py`) hit the 300 s limit per file. They were lost on base too, so they dropped out of the comparison without a trace. Fix (`ad0a672`): lost files run again alone with a 1500 s limit, in base, patched and confirmation runs, and a file that still has no base result is named in the evidence. Rerun from the cache plus 42 new container runs: `runs/20261216T012116Z-804f71`. No file is lost and no result changed. This run feeds the combiner.
+- `files_lost` and `share_of_files_compared` measure the speed of the machine, so the combiner does not use them.
+- Replaying all 149 pairs from the copied cache on the Windows laptop gives the same results, except for differences below 1e-15 in logarithms (ad hoc check).
+
+## D-025 M4 combiner and the dev result
+- Open details (selection criterion, grid, nested cross-validation, excluded features) are in the pre-registration's deviations log and were committed (`9c56fb8`) before the first fit. It was fitted once: `runs/20261216T022403Z-269d0d`.
+- Result (`docs/RESULTS.md`): no clear gain over B0 on dev. The pre-registered combined score is kept although both ablations have higher point estimates; with 8 wrong patches from 5 instances, picking the best of three would be choosing noise.
+- Not done, on purpose, because the idea came from looking at the dev labels: dropping sympy's code-quality test from stage 2. It is the only new failure for 16 of the 45 correct patches that stage 2 flags, but also for one wrong patch (sympy-12096, whose label comes from that same test).
+- Verdicts are `review` for every pair until M6 sets the thresholds.
+- Dollars and seconds per verdict are now measured by the harness (`5b06472`), as recorded in D-023. For cached container runs the original container time is counted.
+
+## D-026 `e_mode` depends on the machine for 2 of 8 instances
+- The check planned in D-021 ran on EC2, uncached and one at a time: `runs/20261215T193521Z-6eeca1`. sympy-13480 (779 s) and sympy-13551 (583 s) finish within the 900 s limit, so they would be `extended`; in the label table they are `official`, because both were slower when they were labelled. The other five official-mode instances time out again, and sympy-13757 stays extended (191 s).
+- Consequence: the labels of those two instances come from fewer tests than the rule gives on a quiet machine. A breakage outside the official files would be missed there.
+- Dev labels are not changed now: the verifier results have been seen, and a relabelling should be decided together with the question of more data (STATUS, before M7). For the test split, label the gold runs one at a time on a quiet machine.

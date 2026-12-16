@@ -1,0 +1,51 @@
+{
+  "all": {
+    "correct_flagged": 45,
+    "pr_auc": 0.1244998709344347,
+    "pr_auc_95": [
+      0.01900083108723704,
+      0.2692307692307692
+    ],
+    "wrong_flagged": 7
+  },
+  "inside": {
+    "correct_flagged": 21,
+    "pr_auc": 0.14032653588022714,
+    "pr_auc_95": [
+      0.020134228187919462,
+      0.3915288468206088
+    ],
+    "wrong_flagged": 5
+  },
+  "only_failure_on_correct_patches": {
+    "sympy/combinatorics/tests/test_permutations.py::test_args": 2,
+    "sympy/core/tests/test_evalf.py::test_implemented_function_evalf": 1,
+    "sympy/core/tests/test_match.py::test_mul": 3,
+    "sympy/printing/tests/test_python.py::test_python_relational": 3,
+    "sympy/sets/tests/test_conditionset.py::test_subs_CondSet": 3,
+    "sympy/testing/tests/test_code_quality.py::test_files": 8,
+    "sympy/utilities/tests/test_code_quality.py::test_files": 8,
+    "tests/config/test_config.py::test_csv_regex_error": 3
+  },
+  "outside": {
+    "correct_flagged": 30,
+    "pr_auc": 0.10941994247363375,
+    "pr_auc_95": [
+      0.01357326714469572,
+      0.24131689518352795
+    ],
+    "wrong_flagged": 5
+  },
+  "pairs": 149,
+  "tests_failing_most_on_correct_patches": {
+    "sympy/combinatorics/tests/test_permutations.py::test_args": 3,
+    "sympy/core/tests/test_match.py::test_mul": 3,
+    "sympy/printing/tests/test_mathml.py::test_presentation_symbol": 3,
+    "sympy/printing/tests/test_python.py::test_python_relational": 3,
+    "sympy/sets/tests/test_conditionset.py::test_subs_CondSet": 3,
+    "sympy/testing/tests/test_code_quality.py::test_files": 11,
+    "sympy/utilities/tests/test_code_quality.py::test_files": 14,
+    "tests/config/test_config.py::test_csv_regex_error": 3
+  },
+  "wrong": 8
+}
