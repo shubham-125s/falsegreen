@@ -93,6 +93,16 @@ def build_script(
     return "\n".join(out) + "\n"
 
 
+def _official_status(test: str, status: Status) -> str | None:
+    """grading.py `_resolve_case`: the dataset cut some parametrised names at a space. Such a name
+    stands for every test it begins, if they agree on pass or fail."""
+    if test in status or test.count("[") <= test.count("]"):
+        return status.get(test)
+    found = [s for name, s in status.items() if name.startswith(test)]
+    agree = len({s in ("PASSED", "XFAIL") for s in found}) == 1
+    return found[0] if agree else None
+
+
 def officially_resolved(
     repo: str, status: Status, f2p: Sequence[str], p2p: Sequence[str], files: Sequence[str] = ()
 ) -> bool:
@@ -101,8 +111,8 @@ def officially_resolved(
         parts = [(*k.partition("::"), v) for k, v in status.items()]
         # no file: a django run without our markers, which holds the official files only
         status = {name: v for f, _, name, v in parts if not files or not f or f in files}
-    return all(status.get(t) in ("PASSED", "XFAIL") for t in f2p) and all(
-        status.get(t) in ("PASSED", "XFAIL", "SKIPPED") for t in p2p
+    return all(_official_status(t, status) in ("PASSED", "XFAIL") for t in f2p) and all(
+        _official_status(t, status) in ("PASSED", "XFAIL", "SKIPPED") for t in p2p
     )
 
 
