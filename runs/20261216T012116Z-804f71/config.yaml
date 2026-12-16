@@ -1,0 +1,13 @@
+base_runs: 2
+cache: runs/cache
+cpus: '2'
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+docker: docker
+experiments: data/raw/experiments
+file_timeout_s: 300
+jobs: 2
+labels: data/labels/dev.csv
+memory: 2g
+retry_timeout_s: 1500
+seed: 20261206
+timeout_s: 3600
