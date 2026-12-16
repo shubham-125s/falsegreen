@@ -26,3 +26,8 @@ anthropic.claude-sonnet-5-5:
 global.moonshotai.kimi-k3.1:
   input_per_mtok: 3.30
   output_per_mtok: 16.50
+
+# GLM 5 on Bedrock, second judge (M6). Source: AWS price list, us-east-1, standard tier, 2026-12-16.
+zai.glm-5:
+  input_per_mtok: 1.00
+  output_per_mtok: 3.20

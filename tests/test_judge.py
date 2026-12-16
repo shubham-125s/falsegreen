@@ -14,6 +14,7 @@ from assay.eval import bootstrap as bs
 from assay.eval import run as er
 from assay.eval.fit_router import cascade_scores, escalate_at, verdict_thresholds
 from assay.eval.frontier import frontier, plot
+from assay.eval.judge_agreement import agreement, spearman
 from assay.eval.judge_run import judge_all
 from assay.eval.verifiers import (
     Cascade,
@@ -203,3 +204,15 @@ def test_labels_keep_the_order_of_their_dots_and_do_not_overlap() -> None:
         (x0, y0), (x1, y1) = sorted((at[a], at[b]))
         first = a if at[a] == (x0, y0) else b
         assert abs(y0 - y1) >= 11 or x1 - x0 >= 6 * len(first), (a, b)
+
+
+def test_agreement_counts_pairs_on_different_sides_and_compares_ranks() -> None:
+    a = {("i", "1"): 0.1, ("i", "2"): 0.2, ("i", "3"): 0.5, ("only", "a"): 1.0}
+    b = {("i", "1"): 0.3, ("i", "2"): 0.6, ("i", "3"): 0.9}
+    got = agreement(a, b)
+    assert (got["pairs"], got["different_sides_of_one_half"], got["flagged"]) == (3, 1, [1, 2])
+    assert got["mean_absolute_difference"] == pytest.approx(1.0 / 3)
+    assert got["spearman"] == pytest.approx(1.0)
+    assert got["disagreements"] == [["i", "2", 0.2, 0.6]]
+    assert spearman([1, 2, 3, 4], [1, 3, 2, 4]) == pytest.approx(0.8)
+    assert spearman([1, 1, 2], [3, 3, 1]) == pytest.approx(-1.0)  # ties share a rank
