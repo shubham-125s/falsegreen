@@ -294,10 +294,17 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 
 ## D-043 M6: judge, cascade and what the dev run shows
 - B1 and stage 5 share the prompt `judge-1`. Runs: `runs/20261216T164412Z-13de13` (B1) and `runs/20261216T164435Z-858382` (stage 5), all 149 pairs. Earlier runs of both are incomplete: dropped connections and expired AWS credentials. Two calls ended with a closed connection; they may have been billed and are not in the ledger.
-- The frozen thresholds follow the pre-registered rules without change, although `t_trust` is useless (sympy-23950, see `docs/RESULTS.md`).
+- The frozen thresholds follow the pre-registered rules without change, although `t_trust` is useless (two outliers, see `docs/RESULTS.md`).
 - Stage 4 was skipped: optional, and among the first cuts in the roadmap (human agreed).
-- **Expected to fix the outlier:** the logarithm of `suite.files_with_new_failures`, already logged for the refit on old and new dev. Not checked on the old data on purpose.
+- **Outliers:** the logarithm of `suite.files_with_new_failures`, already logged for the refit on old and new dev, concerns sympy-23950 only. sympy-13091 has another cause, `static.source_checks_removed`. Not tried on the old data on purpose.
 - **Proposed, needs a decision and an entry in the pre-registration log before any new label is seen:**
   - For escalated pairs, use the judge's own P(wrong), recalibrated with one slope and one intercept, instead of a regression over all features.
-  - Also escalate every pair with many new failures, whatever the stage 1-2 model says.
+  - Every raw count among the features becomes log(1 + count), not only the one above.
+  - Escalation by another rule than the stage 1-2 score, which misses 6 of 8 wrong patches.
 - These come from looking at dev labels, so only the new data can judge them.
+
+## D-044 M6 independent review
+- Reviewer subagent, read-only: no leakage, no call outside the gateway, no cross-fitting error, every published point estimate reproduced, rules in code as written.
+- **Corrected in `docs/RESULTS.md`:** the explanation of why the cascade is weak was incomplete (one missed patch named instead of six, one outlier instead of two), the container time was missing, and the headline read like equivalence.
+- **Fixed in code:** `config/router.yaml` names the models it belongs to and is refused with others; stage 5 alone no longer counts container time twice on a cold cache; tests for the cost share, the cascade's dollars and the ban on paying while scoring. The refit for this (`runs/20261216T172727Z-6f5f33`) gives the same thresholds.
+- **Open, needed before M7:** a pair without a judge reply must be scored with the dev share of wrong pairs and the verdict `review`. Now the run stops. The same holds for other stages (D-027).

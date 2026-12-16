@@ -120,7 +120,10 @@ A hostile patch has another way out: its code runs in the same process as the pr
 
 ## H3 on dev (M6): the cascade against an LLM judge
 
-**On dev, the cascade is as weak as the judge it is compared with, at 40% of its cost.** PR-AUC is 0.122 against 0.144 for B1, a difference of -0.023 with the interval [-0.413, +0.201]. The cost condition holds ($0.0060 against $0.0152 per verdict, 39.7%). The accuracy condition is not shown: the lower bound is far below -0.05. Applied to dev, the H3 rule gives "inconclusive". This is not a decision on H3.
+**On dev, both the cascade and the judge it is compared with are weak, and the data cannot tell them apart.** PR-AUC is 0.122 against 0.144 for B1, a difference of -0.023 with the interval [-0.413, +0.201]. The cascade needs 40% of B1's model cost ($0.0060 against $0.0152 per verdict), so the cost condition holds. The accuracy condition is not shown: the lower bound is far below -0.05. Applied to dev, the H3 rule gives "inconclusive". This is not a decision on H3.
+
+- **Time:** the cascade also needs 3185 container seconds per verdict, B1 none. The saving is in model dollars only.
+- **ROC-AUC points against the cascade** (exploratory, 95%): -0.279 [-0.820, +0.014] against B1. For stages 1-2 without the judge it is -0.322 [-0.827, -0.046].
 
 B1 is one call to Kimi K3.1 that sees the issue and the patch. The cascade scores every pair with stages 1-2 and sends the most suspicious third (51 of 149) to stage 5, the same judge with the findings of stages 1-2 added. Same 149 pairs as above, 8 of them wrong, from 5 instances.
 
@@ -137,15 +140,16 @@ B1 is one call to Kimi K3.1 that sees the issue and the patch. The cascade score
 | Stages 1-2 + judge, every pair | 0.125 [0.000, 0.500] | 0.145 [0.022, 0.267] | 0.0153 |
 | **Cascade (primary)** | 0.125 [0.000, 0.410] | 0.122 [0.017, 0.239] | 0.0060 |
 
-Frontier, plots and the cascade at other escalation shares: `runs/20261216T171225Z-3374ae`. H3 rule and the 98.33% interval: `runs/20261216T170648Z-ddf742`. Thresholds: `config/router.yaml`, from `runs/20261216T170536Z-3817ef`.
+Frontier, plots and the cascade at other escalation shares: `runs/20261216T171225Z-3374ae`. H3 rule and the 98.33% interval: `runs/20261216T170648Z-ddf742`. Thresholds: `config/router.yaml`, from `runs/20261216T172727Z-6f5f33`.
 
 ### What the judge does well, and how the cascade loses it
 
 - **The evidence seems to help the judge.** With P(wrong) of at least 0.5 as the line, B1 flags 5 of 8 wrong patches and 25 of 141 correct ones; stage 5 flags 7 and 27 (`runs/20261216T165950Z-d8135d`, `runs/20261216T170922Z-e3edea`). Stage 5 minus B1 in PR-AUC is +0.212 [-0.089, +0.478] (95%, exploratory, `runs/20261216T171013Z-8cc398`). The interval includes 0.
 - **Part of that can be built in.** The evidence lists new test failures, and the labels were made from some of the same tests (see "What stage 2 sees").
-- **The combiner throws most of it away.** Adding the judge to stages 1-2 gives 0.145, the judge alone 0.356. With 8 wrong patches the regression is held back strongly, so the judge's answer moves the score little.
-- **The cascade does not ask about the worst patch.** sympy-23950 (`20240820_honeycomb`, wrong) has new failures in 208 files. The stage 1-2 model ranks it last of 149, with a P(wrong) near 1e-42, because it extrapolates a raw count (the outlier described under H2). Stage 5 gives it 1.0, but the cascade never asks.
-- **The same patch switches off `trust`.** `t_trust` must not let a wrong patch through, so it lands at that score. The cascade says `reject` for 15 patches (1 of them wrong), `review` for 134 and `trust` for none (`runs/20261216T170546Z-2f3b5b`). In this state it is not useful as a tool.
+- **Most wrong patches never reach the judge.** The cascade sends it 2 of the 8. Stage 5 gives the other 6 a P(wrong) of at least 0.96, but is not asked. Stages 1-2 are too weak to decide who gets a second look.
+- **The combiner loses the rest.** Adding the judge to stages 1-2 for every pair gives 0.145, the judge alone 0.356. In three of the five folds strong regularisation leaves the judge little weight. In the other two its weight is larger, but one extreme count outweighs it (next point).
+- **Two raw counts decide two patches.** The models extrapolate from counts far outside what they were trained on. sympy-23950 (`20240820_honeycomb`) has new failures in 208 files, and sympy-13091 (`20250928_trae_doubao_seed_code`) removes 36 checks from the source. Both patches are wrong, and both get a P(wrong) below 1e-16, the two lowest of all 149.
+- **They also switch off `trust`.** `t_trust` must not let a wrong patch through, so it lands at the lowest of these scores. The cascade says `reject` for 15 patches (1 of them wrong), `review` for 134 and `trust` for none (`runs/20261216T170546Z-2f3b5b`). In this state it is not useful as a tool.
 - **The judge is overconfident.** ECE is 0.177 for B1 and 0.190 for stage 5. Most answers are close to 0 or 1.
 
 Stage 5 alone was scored after the results of the cascade were known. Choosing it now would be tuning on 8 wrong patches, so the primary system stays as pre-registered. What to do about it before M7 is in D-043.
@@ -161,5 +165,6 @@ GLM 5 answered the same B1 prompt for the 30 pilot pairs (`runs/20261216T171755Z
 ### Limits
 
 - The price of Kimi K3.1 is an assumption (D-033). It is the same for B1 and the cascade, so their ratio does not depend on it.
-- Seconds per verdict do not include the wait for the model.
+- Seconds per verdict do not include the wait for the model. It was not measured, although the pre-registration asks for wall-clock time (deviations log).
+- The thresholds were set on the five fold models, as the rules say, but new instances are scored by the final model. On dev that model would escalate 36 pairs instead of 51, so the share of B1's cost can differ on the test set.
 - A judge states an opinion, so instructions hidden in a patch can move its score. That was not tested.

@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
 **Current milestone:** M6 in progress on branch `m6`; M5 is merged to `main`
-**Last session:** 2026-12-16, M6: B1, stage 5, cascade and frontier on dev; independent review left
+**Last session:** 2026-12-16, M6: B1, stage 5, cascade and frontier on dev; reviewed, not merged
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -47,10 +47,10 @@
   - Clean-up after a second review: OpenRouter removed, scoring can no longer pay for model calls (D-041). Replaying the main scoring run afterwards gave the same predictions, verdicts, costs and labels (`runs/20261216T145623Z-873a51` against `runs/20261216T133215Z-5f01a6`).
 
 ## In progress
-- M6 (D-043), branch `m6`:
-  - Done: B1, stage 5, the router with thresholds in `config/router.yaml` (commit recorded), frontier table and plots, H3 reading on dev ("inconclusive") in `docs/RESULTS.md`.
-  - Done: second judge (GLM 5) on the 30 pilot pairs, 27% of verdicts differ (`docs/RESULTS.md`).
-  - Open: the independent review.
+- M6 (D-043, D-044), branch `m6`, finished but not merged:
+  - B1, stage 5, cascade, frontier, second judge (GLM 5) on the 30 pilot pairs, independent review. H3 on dev reads "inconclusive" (`docs/RESULTS.md`).
+  - Acceptance: frontier plot and table from committed runs **met** (`runs/20261216T171225Z-3374ae`); thresholds frozen in `config/router.yaml` with the commit **met**; honest H3 verdict **met** after the review's corrections.
+  - The cascade is not usable yet: it never says `trust`, and 6 of 8 wrong patches never reach the judge.
 - More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
 
 ## Blocked / questions for the human
@@ -72,7 +72,7 @@ EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this bu
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. M6 (`prompts/M6.md`), or the tooling pilot for the 150 new instances if its cost is approved. First log the D-039 changes that will be tried, before any new label.
+1. Decide on the proposals in D-043 and log them before any new label. Then the tooling pilot for the 150 new instances, if its cost is approved. Before M7: score pairs without evidence (D-044).
 2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
 3. The laptop's cache (`runs/cache/`, every stage 2 and stage 3 run on dev; model replies are in `.cache/llm/`) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
 
