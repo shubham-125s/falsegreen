@@ -1,0 +1,9 @@
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+ece_bins: 10
+experiments: data/raw/experiments
+labels: data/labels/dev.csv
+max_false_alarm: 0.1
+resamples: 2000
+seed: 20261206
+verifier: cascade
+wide_ci: 0.1

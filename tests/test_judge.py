@@ -13,7 +13,15 @@ from assay.eval import run as er
 from assay.eval.fit_router import cascade_scores, escalate_at, verdict_thresholds
 from assay.eval.frontier import frontier
 from assay.eval.judge_run import judge_all
-from assay.eval.verifiers import B1, Cascade, Pair, Prediction, Router, StagesVerifier, run_in_order
+from assay.eval.verifiers import (
+    Cascade,
+    JudgeVerifier,
+    Pair,
+    Prediction,
+    Router,
+    StagesVerifier,
+    run_in_order,
+)
 from assay.llm.fake import FakeLLM
 from assay.stages.base import Stage, StageContext, StageResult
 from assay.stages.combine import CrossFit, Logistic
@@ -40,7 +48,9 @@ class Suite:
 
 def test_b1_sees_only_the_issue_and_the_patch() -> None:
     llm = FakeLLM([reply(0.3)])
-    p = B1(JudgeStage(llm, "m", with_evidence=False)).predict(PAIR)
+    p = JudgeVerifier("b1", [JudgeStage(llm, "m", with_evidence=False)], StageContext()).predict(
+        PAIR
+    )
     assert p.p_wrong == 0.3
     sent = llm.calls[0].messages
     assert blocks(sent[-1].content) == [("issue", ISSUE), ("patch", PATCH)]
@@ -55,6 +65,12 @@ def test_stage5_also_sees_what_earlier_stages_found() -> None:
     sent = llm.calls[0].messages
     assert blocks(sent[-1].content)[2] == ("evidence", "suite: new failure: t.py::x")
     assert "third block" in sent[0].content
+
+
+def test_stage5_alone_uses_the_stated_probability_and_counts_the_container_time() -> None:
+    v = JudgeVerifier("stage5", [Suite(), JudgeStage(FakeLLM([reply(0.3)]), "m")], StageContext())
+    p = v.predict(PAIR)
+    assert (p.p_wrong, p.replayed_seconds) == (0.3, 3.0)
 
 
 def test_hidden_text_cannot_close_its_block() -> None:

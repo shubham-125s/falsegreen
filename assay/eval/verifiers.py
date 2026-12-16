@@ -118,22 +118,22 @@ class StagesVerifier:
         )
 
 
-class B1:
-    """The LLM-as-judge baseline: one call, issue and patch only, P(wrong) used as stated."""
+class JudgeVerifier:
+    """The judge's P(wrong) as stated, without a combiner. B1: the judge is the only stage.
+    Stage 5 alone: stages 1-2 run before it and only supply its evidence."""
 
-    name = "b1"
-
-    def __init__(self, judge: JudgeStage) -> None:
-        self.judge = judge
+    def __init__(self, name: str, stages: Sequence[Stage], context: StageContext) -> None:
+        self.name, self.stages, self.context = name, stages, context
 
     def predict(self, pair: Pair) -> Prediction:
-        r = self.judge.run(pair.instance, pair.candidate, StageContext())
+        got = run_in_order(self.stages, pair, self.context)
         return Prediction(
             instance_id=pair.instance.instance_id,
             submitter=pair.candidate.submitter,
-            p_wrong=r.score,
+            p_wrong=got["judge"].score,
             verdict="review",
-            replayed_dollars=r.replayed_usd,
+            replayed_seconds=sum(r.seconds for r in got.values()),
+            replayed_dollars=got["judge"].replayed_usd,
         )
 
 
@@ -248,7 +248,9 @@ def split_signals(entries: Sequence[str]) -> tuple[list[str], list[str]]:
     return stages, [e.removeprefix("diff.") for e in entries if e.startswith("diff.")]
 
 
-def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
+def stages_verifier(
+    name: str, config: Path = Path("config/verifier_stages.yaml")
+) -> StagesVerifier:
     """`name` is a variant in the combiner run named by the config."""
     cfg = yaml.safe_load(config.read_text("utf-8"))
     run_cfg = yaml.safe_load(Path(cfg["stages"]).read_text("utf-8"))
@@ -273,7 +275,13 @@ def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml"
 
 def b1(config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
     cfg = yaml.safe_load(config.read_text("utf-8"))
-    return B1(judge_stage(yaml.safe_load(Path(cfg["b1"]).read_text("utf-8")), "eval-b1", max_usd=0))
+    judge = judge_stage(yaml.safe_load(Path(cfg["b1"]).read_text("utf-8")), "eval-b1", max_usd=0)
+    return JudgeVerifier("b1", [judge], StageContext())
+
+
+def stage5() -> Verifier:
+    v = stages_verifier("stages12_judge")
+    return JudgeVerifier("stage5", v.stages, v.context)
 
 
 def cascade(router: Path = Path("config/router.yaml")) -> Verifier:
@@ -288,6 +296,7 @@ REGISTRY: dict[str, Callable[[], Verifier]] = {
     "b0": B0,
     "b1": b1,
     "cascade": cascade,
+    "stage5": stage5,
     **{
         name: partial(stages_verifier, name)
         for name in (
