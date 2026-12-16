@@ -30,7 +30,10 @@ def cand(patch: str = PATCH) -> Candidate:
 
 
 def issue_reply(n: int = 1) -> str:
-    return json.dumps({"probes": [{"purpose": f"p{i}", "code": f"print({i})"} for i in range(n)]})
+    probes = [
+        {"purpose": f"p{i}", "code": f"print({i})", "fails_before_fix": True} for i in range(n)
+    ]
+    return json.dumps({"probes": probes})
 
 
 def change_reply(n: int = 1) -> str:
@@ -138,6 +141,8 @@ def test_the_prompt_describes_every_reply_field() -> None:
         assert f"`{field}`" in change_prompt[0].content
     assert "`issue_expects_change`" in change_prompt[0].content
     assert "`issue_expects_change`" not in issue_prompt[0].content
+    assert "`fails_before_fix`" in issue_prompt[0].content
+    assert "`fails_before_fix`" not in change_prompt[0].content
 
 
 def test_text_cannot_imitate_the_block_tags() -> None:

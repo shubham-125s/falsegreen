@@ -19,13 +19,17 @@ from assay.data.models import Candidate, Instance
 from assay.llm.gateway import LLM, Completion, Effort, Message
 
 
-class IssueProbe(BaseModel):
+class Probe(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     purpose: str
     code: str
 
 
-class ChangeProbe(IssueProbe):
+class IssueProbe(Probe):
+    fails_before_fix: bool  # a claim about the base commit that the stage checks
+
+
+class ChangeProbe(Probe):
     issue_expects_change: bool
 
 
@@ -42,7 +46,7 @@ class ChangeProbeSet(BaseModel):
 
 
 @dataclass(frozen=True)
-class Written[P: IssueProbe]:
+class Written[P: Probe]:
     probes: Sequence[P]
     usd: float  # what the call cost when it was made
     replayed_usd: float  # the part of `usd` that was not spent now, because the reply was cached
@@ -78,6 +82,13 @@ _FIELDS = """\
 - `purpose`: the behaviour this probe tests, in one sentence.
 - `code`: the complete Python script, as plain text without Markdown fences."""
 
+_ISSUE_FIELDS = (
+    _FIELDS
+    + """
+- `fails_before_fix`: true if this check fails on the current code, before any fix; false if it \
+already passes there. This will be verified, so think about what the current code does."""
+)
+
 _CHANGE_FIELDS = (
     _FIELDS
     + """
@@ -90,7 +101,8 @@ The block is a bug report or feature request. Write {n} probes that check whethe
 asks for is in place. A probe must end normally if the behaviour is right, and raise \
 AssertionError if it is wrong. Assert only what the report clearly asks for, not details such as \
 the exact wording of a message, unless the report gives them. Cover the reported example first, \
-then close variants that a correct fix must also handle."""
+then close variants that a correct fix must also handle. Let the script compute expected numbers; \
+do not write down results of your own arithmetic."""
 
 _CHANGE_TASK = """\
 The first block is a bug report or feature request. The second is a diff that tries to resolve it; \
@@ -126,7 +138,11 @@ class ProbeWriter:
 
     def issue_probes(self, instance: Instance) -> Written[IssueProbe]:
         done = self._ask(
-            instance, _ISSUE_TASK, _FIELDS, [("issue", instance.problem_statement)], IssueProbeSet
+            instance,
+            _ISSUE_TASK,
+            _ISSUE_FIELDS,
+            [("issue", instance.problem_statement)],
+            IssueProbeSet,
         )
         assert isinstance(done.parsed, IssueProbeSet)
         return self._written(done, done.parsed.probes)
@@ -165,6 +181,6 @@ class ProbeWriter:
             instance_id=instance.instance_id,
         )
 
-    def _written[P: IssueProbe](self, done: Completion, probes: Sequence[P]) -> Written[P]:
+    def _written[P: Probe](self, done: Completion, probes: Sequence[P]) -> Written[P]:
         replayed = max(0.0, done.list_cost_usd - done.cost_usd)
         return Written(probes[: self.max_probes], done.list_cost_usd, replayed)

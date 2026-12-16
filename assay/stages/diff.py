@@ -3,10 +3,11 @@
 - change (A): does the patch change behaviour that the issue does not mention?
 - consensus (B): does the patch behave differently from most other patches for the issue?
   The majority can be wrong; this is a hypothesis to measure, not a fact.
-- issue (C): do checks written from the issue alone pass? A check counts only if at least one
+- issue (C): do checks written from the issue alone pass? A check counts only if the
+  model predicted its result on base correctly and at least one
   known patch passes it: the model often writes wrong checks, and those fail on every patch.
 
-Definitions are in docs/PREREGISTRATION.md, deviations log, 2026-12-16 (two entries).
+Definitions are in docs/PREREGISTRATION.md, deviations log, 2026-12-16 (three entries).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from collections.abc import Callable, Sequence
 from assay.data.models import Candidate, Instance
 from assay.stages.base import StageContext, StageError, StageResult
 from assay.stages.probe_run import Observed, Result, observe
-from assay.stages.probes import ChangeProbe, IssueProbe, ProbeWriter
+from assay.stages.probes import ChangeProbe, IssueProbe, Probe, ProbeWriter
 
 SIGNALS = ("change", "consensus", "issue")
 MIN_VOTES = 3
@@ -53,7 +54,7 @@ class DiffStage:
         usd = replayed = seconds = 0.0
         # Issue and change probes run in separate containers: the issue probes are the same for
         # every patch of the instance, so their runs on base and on other patches are shared.
-        batches: list[Sequence[IssueProbe]] = []
+        batches: list[Sequence[Probe]] = []
         if {"issue", "consensus"} & set(self.signals):
             issue = self.writer.issue_probes(instance)
             batches.append(issue.probes)
@@ -63,7 +64,7 @@ class DiffStage:
             batches.append(change.probes)
             usd, replayed = usd + change.usd, replayed + change.replayed_usd
 
-        def look(patch: str | None, batch: Sequence[IssueProbe]) -> Observed:
+        def look(patch: str | None, batch: Sequence[Probe]) -> Observed:
             nonlocal seconds
             codes = [p.code for p in batch]
             seen = observe(sandbox, instance, patch, codes, self.probe_timeout_s)
@@ -72,7 +73,7 @@ class DiffStage:
 
         need_peers = {"issue", "consensus"} & set(self.signals)
         voters = self.peers(instance, candidate) if need_peers else []
-        rows: list[tuple[IssueProbe, Result | None, Result | None, list[Result]]] = []
+        rows: list[tuple[Probe, Result | None, Result | None, list[Result]]] = []
         dropped: Counter[str] = Counter()
         applied = True
         for batch in batches:
@@ -130,7 +131,10 @@ class DiffStage:
         if "issue" in self.signals:
             failed, unresolved = [], []
             for probe, b, m, others_saw in rows:
-                if isinstance(probe, ChangeProbe) or b is None or m is None:
+                if not isinstance(probe, IssueProbe) or b is None or m is None:
+                    continue
+                if probe.fails_before_fix != (b[0] != "ok"):
+                    dropped["issue check with a false prediction about base"] += 1
                     continue
                 if len(others_saw) < MIN_VOTES:
                     dropped[f"issue check with fewer than {MIN_VOTES} other results"] += 1

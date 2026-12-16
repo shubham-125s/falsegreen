@@ -19,7 +19,7 @@ from assay.eval.stage_run import select_rows
 from assay.eval.verifiers import Pair, probe_writer, run_cost
 from assay.llm.gateway import LLMError
 from assay.runs import new_run, write_summary
-from assay.stages.probes import IssueProbe, ProbeWriter, Written
+from assay.stages.probes import Probe, ProbeWriter, Written
 
 
 def write_all(pairs: Sequence[Pair], writer: ProbeWriter, out: Path) -> dict[str, int]:
@@ -34,7 +34,7 @@ def write_all(pairs: Sequence[Pair], writer: ProbeWriter, out: Path) -> dict[str
                 "kind": "issue" if submitter is None else "change",
             }
             try:
-                done: Written[IssueProbe] = (
+                done: Written[Probe] = (
                     writer.issue_probes(pair.instance)
                     if submitter is None
                     else writer.change_probes(pair.instance, pair.candidate)

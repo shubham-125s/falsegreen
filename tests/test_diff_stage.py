@@ -140,7 +140,10 @@ def patch(who: str) -> Candidate:
 
 
 def llm(n: int = 2) -> FakeLLM:
-    issue = [{"purpose": f"purpose of {c}", "code": c} for c in CODES[:n]]
+    issue = [
+        {"purpose": f"purpose of {c}", "code": c, "fails_before_fix": c.endswith("1")}
+        for c in CODES[:n]
+    ]
     change = [
         {"purpose": f"purpose of {c}", "code": c, "issue_expects_change": c.endswith("2")}
         for c in CODES[2 : 2 + n]
@@ -203,6 +206,15 @@ def test_an_issue_check_that_no_known_patch_passes_says_nothing_about_the_candid
     assert res.features["issue_failed"] == 0.0 and res.features["issue_unresolved"] == 0.0
     assert res.features["issue_no_probe"] == 0.0  # the second check still counts
     assert "dropped probes: 1 issue check that no known patch passes" in res.evidence
+
+
+def test_an_issue_check_with_a_false_prediction_about_base_is_dropped() -> None:
+    # the model says that check 1 fails before the fix and check 2 does not
+    base = row(OK, FAIL, out("1"), out("old"))
+    me = row(FAIL, FAIL, out("1"), out("new"))
+    res = run(ProbeBox({"base": base, "me": me, "p1": GOOD, "p2": GOOD, "p3": GOOD}), PEERS)
+    assert res.features["issue_failed"] == 0.0 and res.features["issue_no_probe"] == 1.0
+    assert "dropped probes: 2 issue check with a false prediction about base" in res.evidence
 
 
 def test_one_other_patch_that_passes_makes_the_check_count() -> None:
