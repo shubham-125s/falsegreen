@@ -1,6 +1,6 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M5 in progress on branch `m5`; M4 is merged to `main`
+**Current milestone:** M6 in progress on branch `m6`; M5 is merged to `main`
 **Last session:** 2026-12-16, M5: stage 3 built, run on all dev pairs, written up and reviewed
 
 ## Done
