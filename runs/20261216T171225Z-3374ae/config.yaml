@@ -1,0 +1,19 @@
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+ece_bins: 10
+experiments: data/raw/experiments
+labels: data/labels/dev.csv
+max_false_alarm: 0.1
+resamples: 2000
+seed: 20261206
+systems:
+  b0: runs/20261216T165937Z-b3d31b
+  b1: runs/20261216T165950Z-d8135d
+  cascade: runs/20261216T170546Z-2f3b5b
+  stage1: runs/20261216T170006Z-d0278c
+  stage2: runs/20261216T170020Z-15b599
+  stage3: runs/20261216T170213Z-58a20f
+  stage5: runs/20261216T170922Z-e3edea
+  stages12: runs/20261216T170117Z-a681ed
+  stages123: runs/20261216T170303Z-ddf467
+  stages12_judge: runs/20261216T170426Z-a37806
+wide_ci: 0.1

@@ -291,3 +291,13 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - The laptop's global git identity belongs to someone else, so the 40 commits of M5 carried the wrong author. They were written again with the right name; files, dates and messages are identical. The human swapped the branches on GitHub, without a force push.
 - **Old SHAs:** the original commits are on the branch `archive-m5`. 22 folders in `runs/` name them in `git_sha`, so that branch must not be deleted. Run folders are never edited, so they keep the old SHAs.
 - The identity is now set in this repository only. A new clone on this laptop needs it set again.
+
+## D-043 M6: judge, cascade and what the dev run shows
+- B1 and stage 5 share the prompt `judge-1`. Runs: `runs/20261216T164412Z-13de13` (B1) and `runs/20261216T164435Z-858382` (stage 5), all 149 pairs. Earlier runs of both are incomplete: dropped connections and expired AWS credentials. Two calls ended with a closed connection; they may have been billed and are not in the ledger.
+- The frozen thresholds follow the pre-registered rules without change, although `t_trust` is useless (sympy-23950, see `docs/RESULTS.md`).
+- Stage 4 was skipped: optional, and among the first cuts in the roadmap (human agreed).
+- **Expected to fix the outlier:** the logarithm of `suite.files_with_new_failures`, already logged for the refit on old and new dev. Not checked on the old data on purpose.
+- **Proposed, needs a decision and an entry in the pre-registration log before any new label is seen:**
+  - For escalated pairs, use the judge's own P(wrong), recalibrated with one slope and one intercept, instead of a regression over all features.
+  - Also escalate every pair with many new failures, whatever the stage 1-2 model says.
+- These come from looking at dev labels, so only the new data can judge them.
