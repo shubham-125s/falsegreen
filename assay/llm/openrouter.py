@@ -111,17 +111,30 @@ class OpenRouterProvider:
         raise AssertionError("unreachable")
 
 
+def bedrock_client() -> anthropic.AnthropicBedrockMantle:
+    """Claude on Amazon Bedrock. Credentials come from AWS: a role, a login or a Bedrock key."""
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
+    return anthropic.AnthropicBedrockMantle(aws_region=region, timeout=300.0, max_retries=4)
+
+
+def _route(model: str) -> str:
+    if "/" in model:
+        return "openrouter"
+    return "bedrock" if model.startswith("anthropic.") else "anthropic"
+
+
 class RoutingProvider:
-    """`vendor/model` goes to OpenRouter, a bare Claude id to Anthropic. A provider is created
-    on first use, so a run needs only the key it uses."""
+    """`vendor/model` goes to OpenRouter, `anthropic.model` to Amazon Bedrock, a bare Claude id
+    to Anthropic. A provider is created on first use, so a run needs only the key it uses."""
 
     def __init__(
         self,
         direct: Callable[[], Provider] = AnthropicProvider,
         router: Callable[[], Provider] = OpenRouterProvider,
+        bedrock: Callable[[], Provider] = lambda: AnthropicProvider(bedrock_client()),
     ) -> None:
-        self._make = {False: direct, True: router}
-        self._made: dict[bool, Provider] = {}
+        self._make = {"anthropic": direct, "openrouter": router, "bedrock": bedrock}
+        self._made: dict[str, Provider] = {}
 
     def send(
         self,
@@ -132,9 +145,9 @@ class RoutingProvider:
         effort: Effort | None,
         schema: type[BaseModel] | None,
     ) -> ProviderReply:
-        routed = "/" in model
-        if routed not in self._made:
-            self._made[routed] = self._make[routed]()
-        return self._made[routed].send(
+        route = _route(model)
+        if route not in self._made:
+            self._made[route] = self._make[route]()
+        return self._made[route].send(
             model=model, messages=messages, max_tokens=max_tokens, effort=effort, schema=schema
         )

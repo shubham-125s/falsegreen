@@ -121,7 +121,10 @@ class AnthropicProvider:
     """Adapter over the official SDK, which supplies retries with backoff and timeouts."""
 
     def __init__(
-        self, client: anthropic.Anthropic | None = None, *, timeout: float = 300.0
+        self,
+        client: anthropic.Anthropic | anthropic.AnthropicBedrockMantle | None = None,
+        *,
+        timeout: float = 300.0,
     ) -> None:
         self._client = client or anthropic.Anthropic(timeout=timeout, max_retries=4)
 

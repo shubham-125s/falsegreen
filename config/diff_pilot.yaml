@@ -13,7 +13,7 @@ instances:           # the labelled M1 pilot instances (the tenth, from requests
   - sympy__sympy-24213
   - pylint-dev__pylint-8898   # ... and pylint's highest-numbered one, chosen without its label
 diff:                # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16
-  model: z-ai/glm-5.4   # through OpenRouter, Z.ai's own endpoint
+  model: anthropic.claude-sonnet-5-5   # on Amazon Bedrock
   effort: low
   max_tokens: 4000   # per call, thinking included
   max_probes: 4      # per call

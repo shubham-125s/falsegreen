@@ -199,3 +199,8 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - The OpenRouter account had no credit ($0 balance; the key's $50 is only a cap). The smoke calls went through anyway. Their cost in the ledger matches the cost OpenRouter reported per call.
 - The stage run can remove an instance's image after its last pair (`remove_images`), because the laptop's disk is nearly full.
 - The spending ledger is committed (hard rule 2). The secret scanner took its `cache_key` (a sha256 of the prompt) for an API key, so `.gitleaks.toml` allows exactly that field in that file; a fake key added to the same file was still caught.
+
+## D-031 Claude on Amazon Bedrock
+- The official SDK's Bedrock client plugs into the existing Anthropic adapter; the model name `anthropic.*` selects it. New dependency: the `bedrock` extra of `anthropic` (boto3), which lets an EC2 role or an AWS login sign the calls, so no API key has to be stored.
+- Prices in `config/models.yaml` include the 10% regional premium, as an upper bound.
+- Bedrock charges for Claude are billed through AWS Marketplace, so AWS promotional credits may not cover them. The project's $50 limit applies to them either way.

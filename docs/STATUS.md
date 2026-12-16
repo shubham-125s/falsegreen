@@ -38,10 +38,10 @@
 - M4 review: independent reviewer subagent; criteria met, no leakage, nothing blocking. Fixes in `f8a05a8`; open items in D-027.
 
 ## In progress
-- M5, stage 3 (D-028; plan approved by the human: pilot of at most $2, model since changed by the human to GLM-5.4 through OpenRouter (D-029, D-030), other patches drawn regardless of outcome):
+- M5, stage 3 (D-028; plan approved by the human: pilot of at most $2, on Amazon Bedrock after a detour through OpenRouter (D-029 to D-031), other patches drawn regardless of outcome):
   - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies. Other patches for all labelled dev pairs are downloaded.
   - Checked by hand in real containers, with hand-written probes (no committed run): one pytest and one sympy dev instance; the whole stage ran, and a probe broken on purpose was dropped. Not run: any model-written probe. Only five arithmetic smoke calls were made.
-  - Next: pilot with `config/diff_pilot.yaml` (`OPENROUTER_API_KEY` is in `.env`; the account still needs credit, balance was $0), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
+  - Next: pilot with `config/diff_pilot.yaml` on EC2 (needs an AWS login, Bedrock access to Sonnet 5.5, and the human's approval of the instance cost), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
   - Still to build: registry entries for the stage 3 verifiers (they need a fitted combiner).
 
 ## Blocked / questions for the human

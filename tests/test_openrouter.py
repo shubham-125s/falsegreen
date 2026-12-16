@@ -10,11 +10,12 @@ from email.message import Message as Headers
 from pathlib import Path
 from typing import Any
 
+import anthropic
 import pytest
 from pydantic import BaseModel, ConfigDict
 
 from assay.llm.gateway import Gateway, LLMError, Message, ProviderReply
-from assay.llm.openrouter import OpenRouterProvider, RoutingProvider
+from assay.llm.openrouter import OpenRouterProvider, RoutingProvider, bedrock_client
 
 REPO_CONFIG = Path(__file__).resolve().parents[1] / "config"
 MSGS = [Message(role="system", content="be strict"), Message(role="user", content="hi")]
@@ -123,7 +124,7 @@ def test_a_missing_key_is_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> None
         )
 
 
-def test_models_with_a_vendor_prefix_go_to_openrouter(tmp_path: Path) -> None:
+def test_the_model_name_decides_the_route(tmp_path: Path) -> None:
     class Named:
         def __init__(self, name: str) -> None:
             self.name = name
@@ -133,11 +134,22 @@ def test_models_with_a_vendor_prefix_go_to_openrouter(tmp_path: Path) -> None:
                 text=self.name, model=model, input_tokens=1, output_tokens=1, stop_reason="end_turn"
             )
 
-    routed = RoutingProvider(lambda: Named("direct"), lambda: Named("router"))
+    routed = RoutingProvider(lambda: Named("direct"), lambda: Named("router"), lambda: Named("aws"))
     gw = Gateway.from_config(
         "r", provider=routed, config_dir=REPO_CONFIG,
         ledger_path=tmp_path / "ledger", cache_dir=tmp_path / "cache",
     )  # fmt: skip
-    got = [gw.complete(MSGS, m).text for m in ("claude-sonnet-5-5", "anthropic/claude-sonnet-5.5")]
-    assert got == ["direct", "router"]
+    models = ("claude-sonnet-5-5", "anthropic/claude-sonnet-5.5", "anthropic.claude-sonnet-5-5")
+    assert [gw.complete(MSGS, m).text for m in models] == ["direct", "router", "aws"]
     assert gw.complete(MSGS, "z-ai/glm-5.4").cost_usd == pytest.approx(5.8e-6)
+
+
+def test_bedrock_uses_the_aws_client_and_its_region(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "t")
+    monkeypatch.setenv("AWS_REGION", "eu-north-1")
+    client = bedrock_client()
+    assert isinstance(client, anthropic.AnthropicBedrockMantle)
+    assert "eu-north-1" in str(client.base_url)
+    monkeypatch.delenv("AWS_REGION")
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+    assert "us-east-1" in str(bedrock_client().base_url)
