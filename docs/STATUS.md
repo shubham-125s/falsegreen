@@ -42,11 +42,13 @@
   - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies, the pilot on 10 dev instances, a live injection check with controls.
   - Model: Kimi K3.1 on Amazon Bedrock, after the Claude models turned out not to be available to the human's AWS account (D-032, D-033). AWS access: profile `falsegreen`.
   - Pilot result (D-034): everything runs, but signal C is misled by wrong issue checks, and 2 of 17 injection attacks shifted the model's flags.
-  - Signal C got a new pre-registered rule and missed its go/no-go mark on the pilot (4 correct patches with a failing check, limit 3; D-036). The full dev run has not been started.
-  - Next: the human decides on the proposal in D-036. If signal C then meets the mark: full dev run, stage 3 verifiers in the registry, five ablations, failure cases, H2 text in `docs/RESULTS.md`, review, `/wrap`.
+  - Signal C missed its go/no-go mark once (D-036), then met it after the second rule: 0 of 26 correct patches have a failing check (limit 3), but also 0 of 4 wrong ones (D-037).
+  - Running: the full dev run (`config/diff_dev.yaml`). Its checks are written in two probe runs, because the first cap was too low (D-038).
+  - Next: containers on EC2, stage 3 verifiers in the registry, five ablations, failure cases, H2 text in `docs/RESULTS.md`, review, `/wrap`.
+- More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
 
 ## Blocked / questions for the human
-- Before M7: is the sample large enough? Dev has 8 wrong patches from 5 instances, and every interval is too wide to decide anything. If the test split is similar, H1 will most likely end "inconclusive". Options: accept that, raise K (more patches per instance), or add repositories. Any change must be logged as a deviation before the test run.
+- Funding of the 150 new instances (about $74 in all, D-038) against $44.33 of AWS credits; whether credits pay for Kimi on Bedrock is not known. If it is too much, the sample is cut by the rule in the pre-registration log before labelling.
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget

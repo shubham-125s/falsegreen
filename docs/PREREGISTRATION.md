@@ -121,3 +121,26 @@ Changes to how labels are built, made during the M1 pilot, before any verifier e
   - The issue prompt also says to let the script compute expected numbers instead of working them out by hand.
   - Change probes, signal A and signal B keep their definitions. Issue probes are written again for every instance, so signal B changes where it uses them.
   - Go/no-go as before, on the same pilot: at most 3 of the 26 correct patches may have `issue_failed` above 0. If it is missed again, signal C is reported as not working and is not changed a third time.
+- 2026-12-16: more data before the M7 run, at the human's request ("add more data before M7 ... as generic as possible"). Written before any patch, label or verifier output of the new repositories was looked at; only issue counts and the number of passing leaderboard entries per repository were. Not blind to the old data: all dev results so far are known, and they are the reason (8 wrong patches from 5 instances cannot decide anything). The simulation behind the size is `runs/20261216T113226Z-8f7236` (D-038).
+  - **New instances:** 150 SWE-bench Verified instances with at least one plausible candidate, same sources and revisions as before:
+
+    | repository | dev | test | total |
+    |---|---|---|---|
+    | django/django | 24 | 36 | 60 |
+    | sphinx-doc/sphinx | 10 | 15 | 25 |
+    | matplotlib/matplotlib | 8 | 12 | 20 |
+    | scikit-learn/scikit-learn | 8 | 12 | 20 |
+    | astropy/astropy | 0 | 13 | 13 |
+    | pydata/xarray | 0 | 12 | 12 |
+    | total | 50 | 100 | 150 |
+
+  - **Selection:** per repository, the eligible instance ids are sorted and shuffled once with the seed string `"20261206:{repo}"`. The first ids go to test, the next ones to dev, in the numbers above. Labels, verifier results and the share of passing entries play no part. django is capped so that it does not dominate; seaborn and flask stay out (3 instances together).
+  - **Unseen repositories:** astropy and xarray appear only in the test set. They were picked because they are the two smallest of the six, which costs dev the least. No feature, prompt, threshold or combiner may be changed because of them.
+  - **The existing split does not change.** The new ids go to new files next to it, written once. The test set of M7 is the old test list plus the 100 new test instances. `tests/test_leakage.py` must cover the new test file before it is written.
+  - **Candidates and labels:** K = 3, same seed, label rule, extended test set, exclusions and time limits as before. An instance that drops out (for example `gold_broken`) is counted and not replaced.
+  - **Pilot of the tooling:** two instances per new repository, to check test-file patterns, log parsing, images and run time. For django, sphinx, matplotlib and scikit-learn they are the first two dev ids. For astropy and xarray they are the first two ids after the selected ones; those belong to neither set and are never scored. Fixes after the pilot may concern parsing and infrastructure only, and are logged here.
+  - **If money or time is short,** the sample is cut before labelling starts beyond the pilot: every number in the table is multiplied by the same factor, rounded down, and each list keeps its first ids. The final numbers are logged here first. There is no extension or cut after a label of the new data has been seen.
+  - **Hypotheses, margins, intervals and the decision rule do not change.** H1 to H3 are decided on the whole test set, every pair weighted equally. Reported next to them as exploratory, with 95% intervals: the old repositories, the new ones, and the two unseen ones. No result is dropped because a subset disagrees.
+  - **Dev:** the combiner, the prompts, the thresholds and B1 are tuned on old and new dev together. The M5 ablation on the 149 old dev pairs is reported as it is, and repeated on the larger dev set.
+  - **Known weakness:** these fixes are public, and the models may have seen them in training. This can favour every system that uses a model, and is stated with the results.
+  - A second source of labels (for example the extra tests of UTBoost, arXiv 2506.09289) may be added as a secondary analysis, only after its licence and coverage are checked and only with its rule logged here first. The primary label stays.

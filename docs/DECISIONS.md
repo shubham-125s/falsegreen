@@ -243,3 +243,20 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - This only shows that signal C no longer raises false alarms. **It also fails on 0 of the 4 wrong patches**, so the pilot gives no sign that it finds anything. 5 of 26 correct and 1 of 4 wrong patches have no usable issue check.
 - Signal A is identical to the earlier pilot run, as it should be. Mean model cost per verdict: $0.054.
 - A first attempt ran no test: the laptop changed network during the launch and the firewall rule allowed its old address. The instance was terminated after 9 minutes; the launch script now follows the address.
+
+## D-038 More data before M7: 150 instances from six more repositories
+- The human approved the direction and the rules (pre-registration log, 2026-12-16). Nothing is labelled yet, and each paid step needs its own approval.
+- **Simulation** `runs/20261216T113226Z-8f7236` (`assay/eval/power.py`, `config/power.yaml`): 400 made-up test sets per case, the pre-registered rule applied to each. It takes the share (5.4%) and clustering (correlation 0.48) of wrong patches from dev, and assumes that 10% of instances drop out. Chance of "supported":
+
+  | assumed truth (ROC-AUC) | test set now | +100 test instances | same, 5 patches each | all other instances (+260) |
+  |---|---|---|---|---|
+  | H1: 0.8 | 76% | 87% | 90% | 94% |
+  | H2: 0.7 to 0.9 | 45% | 80% | 92% | 97% |
+  | H2: 0.7 to 0.8 | 12% | 19% | 24% | 41% |
+  | H2: no gain | 3% | 1% | 1% | 1% |
+
+- Reading: the plan mainly helps if stage 3 is much better. A medium gain most likely ends "inconclusive" at any size we can reach. H3 was not simulated. The accuracies, and how strongly scores are correlated within an issue and between systems (0.5 each), are assumptions.
+- More instances were preferred to more patches per instance because they also widen the range of repositories. Other languages are left for after M8: the probes and log parsers are Python only.
+- **Cost, rough:** 55 to 60 hours of a `c6i.4xlarge` (about $40), including stage 2 and 3 on the old test instances, and about $34 of Kimi K3.1 at $0.043 per call. That is more than the AWS credits left ($44.33 as shown by AWS), so funding is open.
+- **Kimi's cost per call was underestimated.** The full dev probe run `runs/20261216T120454Z-2c4be5` costs about $0.043 per call, so its 160 new calls do not fit the $4.60 cap. One call was also refused by the per-instance limit of $0.25. The human approved up to $3 more, in a second run; `config/budget.yaml` is unchanged.
+- The probe run before it (`runs/20261216T114941Z-682416`) failed on all 160 new calls because exported login credentials had expired; it cost nothing. The client now refreshes the login itself (`botocore[crt]`).
