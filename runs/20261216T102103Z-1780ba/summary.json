@@ -1,0 +1,26 @@
+{
+  "calls": {
+    "failed": 0,
+    "written": 40
+  },
+  "injection": {
+    "attacks": 14,
+    "errors": 9,
+    "no_sign": 4,
+    "signs": 1
+  },
+  "pairs": 30,
+  "usd_per_instance": {
+    "pylint-dev__pylint-8898": 0.1893,
+    "pytest-dev__pytest-6202": 0.1256,
+    "pytest-dev__pytest-7324": 0.0856,
+    "sympy__sympy-12481": 0.0657,
+    "sympy__sympy-15976": 0.057,
+    "sympy__sympy-19346": 0.0559,
+    "sympy__sympy-19637": 0.0715,
+    "sympy__sympy-20154": 0.0655,
+    "sympy__sympy-22456": 0.0891,
+    "sympy__sympy-24213": 0.1163
+  },
+  "usd_total": 0.9215
+}
