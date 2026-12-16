@@ -1,7 +1,7 @@
 # The stage verifiers of assay/eval/verifiers.py.
 stages: config/stages_dev.yaml
 diff: config/diff_dev.yaml
-combiner_run: runs/20261216T022403Z-269d0d  # written by assay.eval.fit_combiner
+combiner_run: runs/20261216T131552Z-c6a317  # written by assay.eval.fit_combiner
 variants:
   stages12: [static, suite]
   stage1: [static]
