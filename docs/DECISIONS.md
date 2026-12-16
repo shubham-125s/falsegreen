@@ -204,3 +204,9 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - The official SDK's Bedrock client plugs into the existing Anthropic adapter; the model name `anthropic.*` selects it. New dependency: the `bedrock` extra of `anthropic` (boto3), which lets an EC2 role or an AWS login sign the calls, so no API key has to be stored.
 - Prices in `config/models.yaml` include the 10% regional premium, as an upper bound.
 - Bedrock charges for Claude are billed through AWS Marketplace, so AWS promotional credits may not cover them. The project's $50 limit applies to them either way.
+
+## D-032 Which Bedrock models the human's account can use (checked by tiny calls, 2026-12-16)
+- Blocked for the account in every region tried: Claude Sonnet 5 and 5.5. Also blocked in us-east-1: Claude Opus 4.7 and 4.8, Claude Haiku 5.5, GLM-5.3 and 5.4. The console's "available" status does not show this; only a call does.
+- Claude Sonnet 4.6, Opus 4.6 and Haiku 4.5 answered at first, after the use-case form. Sonnet 4.6 then failed with `INVALID_PAYMENT_INSTRUMENT`: Claude is billed through AWS Marketplace, which needs a valid card.
+- Answered, with 4 of 4 syntactically valid probes on a made-up sympy issue: Kimi K3.1, K3 and K2.5, GLM-5, Qwen3 Coder Next, DeepSeek V3.2, MiniMax M2.5, Devstral 2, gpt-oss-120b. This shows that they can be used, not how good they are.
+- Ledger lines with run id `smoke-m5-bedrock` use placeholder prices for models missing from `config/models.yaml`, so their dollar amounts are rough (all smoke calls together: $0.07).
