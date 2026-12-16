@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from assay.data.models import Candidate, Instance
@@ -137,10 +137,18 @@ class SuiteStage:
     name = "suite"
 
     def __init__(
-        self, timeout_s: int, file_timeout_s: int, jobs: int = 2, base_runs: int = 2
+        self,
+        timeout_s: int,
+        file_timeout_s: int,
+        jobs: int = 2,
+        base_runs: int = 2,
+        retry_timeout_s: int = 0,
     ) -> None:
+        """`retry_timeout_s`: limit for a second try of the files that hit the per-file limit,
+        run without the rest of the suite. 0 means no second try."""
         self.timeout_s, self.file_timeout_s = timeout_s, file_timeout_s
         self.jobs, self.base_runs = jobs, base_runs
+        self.retry_timeout_s = retry_timeout_s
 
     def run(self, instance: Instance, candidate: Candidate, context: StageContext) -> StageResult:
         sandbox = context.sandbox
@@ -157,23 +165,35 @@ class SuiteStage:
                 raise StageError(f"{instance.instance_id}: no evidence, exit {res.exit_code}")
             return res
 
-        script = suite_script(instance, self.file_timeout_s, self.jobs)
-        # the comment makes each base repetition its own cache entry
-        base = [
-            parse_suite(instance.repo, execute(on_base(script) + f"# base run {i}\n").log)
-            for i in range(self.base_runs)
-        ]
+        def measure(wrap: Callable[[str], str], files: Sequence[str] = ()) -> tuple[SuiteRun, str]:
+            script = suite_script(instance, self.file_timeout_s, self.jobs, files)
+            log = execute(wrap(script)).log
+            run = parse_suite(instance.repo, log)
+            if run.lost and self.retry_timeout_s:  # which files are slow depends on the machine
+                slow = suite_script(instance, self.retry_timeout_s, self.jobs, sorted(run.lost))
+                retry = parse_suite(instance.repo, execute(wrap(slow)).log)
+                run.tests |= retry.tests
+                run.file_seconds |= retry.file_seconds
+                run.lost -= set(retry.tests)
+            return run, log
+
+        def patched(script: str) -> str:
+            return with_patch(candidate.patch, script)
+
+        def base_run(i: int) -> SuiteRun:
+            # the comment makes each base repetition its own cache entry
+            return measure(lambda script: on_base(script) + f"# base run {i}\n")[0]
+
+        base = [base_run(i) for i in range(self.base_runs)]
         stable = stable_passes(base)
         if not any(stable.values()):
             raise StageError(f"{instance.instance_id}: no test passes at the base commit")
 
-        first = execute(with_patch(candidate.patch, script))
-        applied = "ASSAY_APPLY_FAILED" not in first.log
-        run = parse_suite(instance.repo, first.log)
+        run, log = measure(patched)
+        applied = "ASSAY_APPLY_FAILED" not in log
         bad = newly_failing(stable, run)
         if bad:  # a regression counts only if it shows again
-            again = suite_script(instance, self.file_timeout_s, self.jobs, sorted(bad))
-            second = parse_suite(instance.repo, execute(with_patch(candidate.patch, again)).log)
+            second, _ = measure(patched, sorted(bad))
             repeat = newly_failing({f: stable[f] for f in bad}, second)
             bad = {f: both for f in bad if (both := bad[f] & repeat.get(f, set()))}
 
@@ -190,6 +210,10 @@ class SuiteStage:
         }
         evidence = [f"newly failing: {t}" for t in names[:20]]
         evidence += [f"no result with the patch: {f}" for f in lost[:10]]
+        evidence += [
+            f"no result at the base commit: {f}"
+            for f in sorted(set().union(*(r.lost for r in base)))
+        ]
         if not applied:
             evidence.append("the patch does not apply")
         return StageResult(

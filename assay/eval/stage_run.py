@@ -90,7 +90,13 @@ def main(config_path: Path = Path("config/stages_dev.yaml")) -> None:
     workers = workers_for(ncpu, mem, gib, float(cfg["cpus"]))
     stages: list[Stage] = [
         StaticStage(),
-        SuiteStage(cfg["timeout_s"], cfg["file_timeout_s"], cfg["jobs"], cfg["base_runs"]),
+        SuiteStage(
+            cfg["timeout_s"],
+            cfg["file_timeout_s"],
+            cfg["jobs"],
+            cfg["base_runs"],
+            cfg["retry_timeout_s"],
+        ),
     ]
     load = dev_pair_loader(Path(cfg["dataset"]), Path(cfg["experiments"]))
     print(f"{len(rows)} pairs, {workers} workers", flush=True)

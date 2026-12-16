@@ -148,6 +148,37 @@ def test_a_file_that_times_out_is_lost_not_failed() -> None:
     assert res.features["share_of_files_compared"] == 0.5
 
 
+def run_with_retry(*logs: str) -> tuple[StageResult, FakeSandbox]:
+    sb = FakeSandbox(*logs)
+    stage = SuiteStage(900, 60, retry_timeout_s=400)
+    return stage.run(INST, cand(), StageContext(sandbox=sb)), sb
+
+
+LOST_A = suite_log({A: (124, ""), B: (0, f"PASSED {B}::z")})
+A_PASSES = suite_log({A: (0, f"PASSED {A}::x\nPASSED {A}::y")})
+A_FAILS = suite_log({A: (1, f"FAILED {A}::x\nPASSED {A}::y")})
+
+
+def test_a_file_lost_everywhere_is_retried_alone_with_the_longer_limit() -> None:
+    res, sb = run_with_retry(LOST_A, A_PASSES, LOST_A, A_PASSES, LOST_A, A_FAILS, A_FAILS)
+    assert res.score == 1.0 and res.evidence == [f"newly failing: {A}::x"]
+    assert res.features["files_lost"] == 0 and res.features["share_of_files_compared"] == 1.0
+    retries = [s for _, s in sb.calls if "timeout -k 5 400" in s]
+    assert len(retries) == 3 and all(f"{A}\nASSAY_FILES" in s and B not in s for s in retries)
+    assert len(set(sb.calls[:4])) == 4  # each base repetition is its own cache entry
+
+
+def test_a_confirmation_run_that_times_out_is_retried_too() -> None:
+    res, _ = run_with_retry(OK, OK, A_FAILS, suite_log({A: (124, "")}), A_FAILS)
+    assert f"newly failing: {A}::x" in res.evidence
+
+
+def test_a_file_without_a_base_result_is_reported() -> None:
+    still = suite_log({A: (124, "")})
+    res, _ = run_with_retry(LOST_A, still, LOST_A, still, LOST_A, still)
+    assert res.evidence == [f"no result at the base commit: {A}"]
+
+
 def test_a_patch_that_does_not_apply_is_suspicious() -> None:
     res, _ = run_suite(OK, OK, "ASSAY_APPLY_FAILED\n")
     assert res.score == 1.0 and res.features["patch_not_applied"] == 1
