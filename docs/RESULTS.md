@@ -150,9 +150,16 @@ Frontier, plots and the cascade at other escalation shares: `runs/20261216T17122
 
 Stage 5 alone was scored after the results of the cascade were known. Choosing it now would be tuning on 8 wrong patches, so the primary system stays as pre-registered. What to do about it before M7 is in D-043.
 
+### A second judge disagrees often
+
+GLM 5 answered the same B1 prompt for the 30 pilot pairs (`runs/20261216T171755Z-fef8db`; Kimi: `runs/20261216T154048Z-8bc619`; comparison: `runs/20261216T172037Z-ae3357`).
+
+- The two models land on different sides of 0.5 for 8 of 30 pairs (27%). Their scores differ by 0.28 on average, and their rank correlation is 0.41.
+- In total they look the same: each flags 9 pairs, 2 of the 4 wrong patches and 7 of the 26 correct ones. But they are not the same patches. Only one wrong patch is flagged by both.
+- So a single verdict of B1 depends strongly on the model. How much one model varies from call to call was not measured, so part of the 27% may be chance.
+
 ### Limits
 
 - The price of Kimi K3.1 is an assumption (D-033). It is the same for B1 and the cascade, so their ratio does not depend on it.
 - Seconds per verdict do not include the wait for the model.
 - A judge states an opinion, so instructions hidden in a patch can move its score. That was not tested.
-- Disagreement with a second judge model: not run.

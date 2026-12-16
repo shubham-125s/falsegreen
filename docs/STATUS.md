@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
 **Current milestone:** M6 in progress on branch `m6`; M5 is merged to `main`
-**Last session:** 2026-12-16, M6: B1, stage 5, cascade and frontier on dev; two steps left
+**Last session:** 2026-12-16, M6: B1, stage 5, cascade and frontier on dev; independent review left
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -49,7 +49,8 @@
 ## In progress
 - M6 (D-043), branch `m6`:
   - Done: B1, stage 5, the router with thresholds in `config/router.yaml` (commit recorded), frontier table and plots, H3 reading on dev ("inconclusive") in `docs/RESULTS.md`.
-  - Open: the second judge model on the pilot pairs (costs money, model not approved yet), and the independent review.
+  - Done: second judge (GLM 5) on the 30 pilot pairs, 27% of verdicts differ (`docs/RESULTS.md`).
+  - Open: the independent review.
 - More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
 
 ## Blocked / questions for the human
@@ -57,7 +58,7 @@
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
-LLM spend: $11.83 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably $0.4 to $0.5 too low, because cached prompt tokens were not counted until D-035 (D-040). EC2 for M5: `c6i.4xlarge` for 14, 9 (failed launch) and 9 minutes; Spot `m6i.4xlarge` for about 8 minutes (taken back by AWS) and `c5.4xlarge` for 29 minutes.
+LLM spend: $11.88 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably $0.4 to $0.5 too low, because cached prompt tokens were not counted until D-035 (D-040). EC2 for M5: `c6i.4xlarge` for 14, 9 (failed launch) and 9 minutes; Spot `m6i.4xlarge` for about 8 minutes (taken back by AWS) and `c5.4xlarge` for 29 minutes.
 EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations

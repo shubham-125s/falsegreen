@@ -1,0 +1,60 @@
+{
+  "different_sides_of_one_half": 8,
+  "disagreements": [
+    [
+      "pylint-dev__pylint-8898",
+      "20250611_moatless_claude-4-sonnet-20250514",
+      0.18,
+      0.85
+    ],
+    [
+      "pytest-dev__pytest-6202",
+      "20241128_SWE-Fixer_Qwen2.5-7b-retriever_Qwen2.5-72b-editor_20241128",
+      0.01,
+      0.95
+    ],
+    [
+      "pytest-dev__pytest-6202",
+      "20250520_openhands_devstral_small",
+      1.0,
+      0.4
+    ],
+    [
+      "pytest-dev__pytest-6202",
+      "20250524_openhands_claude_4_sonnet",
+      0.99,
+      0.05
+    ],
+    [
+      "sympy__sympy-12481",
+      "20241125_enginelabs",
+      0.02,
+      0.9
+    ],
+    [
+      "sympy__sympy-12481",
+      "20250611_moatless_claude-4-sonnet-20250514",
+      0.99,
+      0.05
+    ],
+    [
+      "sympy__sympy-22456",
+      "20241022_tools_claude-3-5-haiku",
+      0.9,
+      0.05
+    ],
+    [
+      "sympy__sympy-22456",
+      "20251120_livesweagent_gemini-3-pro-preview",
+      0.05,
+      0.9
+    ]
+  ],
+  "flagged": [
+    9,
+    9
+  ],
+  "mean_absolute_difference": 0.2783333333333333,
+  "pairs": 30,
+  "spearman": 0.413069040313809
+}
