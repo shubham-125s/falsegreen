@@ -41,7 +41,7 @@
 - M5, stage 3 (D-028; plan approved by the human: Sonnet 5.5, pilot of at most $2, other patches drawn regardless of outcome):
   - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies. Other patches for all labelled dev pairs are downloaded.
   - Not run: any model call, and any probe in a real container (Docker was not running; the probe script was tested with local bash and Python).
-  - Next: pilot with `config/diff_pilot.yaml` (needs `ANTHROPIC_API_KEY` in `.env` and Docker), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
+  - Next: pilot with `config/diff_pilot.yaml` (needs `OPENROUTER_API_KEY` in `.env` and Docker), including the injection cases against the real model. Then report the cost and **stop for the human's go-ahead** before the full dev run, which needs several runs because of the $5 per-run limit.
   - Still to build: registry entries for the stage 3 verifiers (they need a fitted combiner).
 
 ## Blocked / questions for the human

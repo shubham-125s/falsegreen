@@ -188,3 +188,8 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - Issue and change probes run in separate containers, so that the issue probes' runs on base and on other patches are shared between the candidates of an instance, and between ablations.
 - The gateway handles one call at a time: parallel calls could otherwise pass the budget check together. A cached reply reports its original cost, and the eval runner charges that to the verdict.
 - A truncated or refused model reply is "no evidence" for that pair (`stages: null` with a reason), is billed, and is tried again on a rerun. The pilot shows how often this happens; decide then whether 4,000 output tokens are enough.
+
+## D-029 OpenRouter as a second route to a model
+- The human has OpenRouter credit, not an Anthropic API key. `assay/llm/openrouter.py` sends models named `vendor/model` there; the gateway (budget, ledger, cache) is unchanged. No new dependency.
+- Requests are pinned to the model's own vendor without fallbacks, because other hosts may serve a compressed version or charge another price. `latest` aliases and `:free` variants are refused: the model behind an alias changes over time, so a run could not be reproduced.
+- Retries only on HTTP 429, 502 and 503. A timeout is not retried, because the call may already have been billed; such a call is missing from the ledger, so compare the ledger with OpenRouter's activity page after each paid run.

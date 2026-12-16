@@ -13,3 +13,12 @@ claude-haiku-5-5:
   long_prompt_tokens: 100000
   long_input_per_mtok: 0.50
   long_output_per_mtok: 2.50
+
+# Through OpenRouter, pinned to the vendor's own endpoint (assay/llm/openrouter.py).
+# Source: https://openrouter.ai/api/v1/models, read 2026-12-16.
+anthropic/claude-sonnet-5.5:
+  input_per_mtok: 2.00
+  output_per_mtok: 10.00
+z-ai/glm-5.4:
+  input_per_mtok: 1.40
+  output_per_mtok: 4.40

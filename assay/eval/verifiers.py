@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from assay.data.models import Candidate, Instance
 from assay.eval.peers import PeerPool
 from assay.llm.gateway import Gateway
+from assay.llm.openrouter import RoutingProvider
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
 from assay.stages.base import Stage, StageContext
@@ -117,7 +118,7 @@ def suite_stage(cfg: dict[str, Any], evidence_limit: int = 20) -> SuiteStage:
 def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNALS) -> DiffStage:
     d = cfg["diff"]
     writer = ProbeWriter(
-        Gateway.from_config(run_id),
+        Gateway.from_config(run_id, provider=RoutingProvider()),
         d["model"],
         max_probes=d["max_probes"],
         max_tokens=d["max_tokens"],
