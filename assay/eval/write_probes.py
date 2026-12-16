@@ -67,6 +67,8 @@ def main(config_path: Path = Path("config/diff_pilot.yaml")) -> None:
     summary = {"pairs": len(pairs), "calls": counts, "usd": run_cost(run_dir.name)}
     write_summary(run_dir, summary)
     print(run_dir, json.dumps(summary))
+    if counts["failed"]:  # the stage run needs every reply
+        raise SystemExit(f"{counts['failed']} calls failed; rerun, finished calls are cached")
 
 
 if __name__ == "__main__":

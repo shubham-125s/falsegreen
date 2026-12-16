@@ -1,0 +1,20 @@
+{
+  "calls": {
+    "failed": 160,
+    "written": 40
+  },
+  "pairs": 149,
+  "usd": {
+    "pylint-dev__pylint-8898": 0.0,
+    "pytest-dev__pytest-6202": 0.0,
+    "pytest-dev__pytest-7324": 0.0,
+    "sympy__sympy-12481": 0.0,
+    "sympy__sympy-15976": 0.0,
+    "sympy__sympy-19346": 0.0,
+    "sympy__sympy-19637": 0.0,
+    "sympy__sympy-20154": 0.0,
+    "sympy__sympy-22456": 0.0,
+    "sympy__sympy-24213": 0.0,
+    "total": 0.0
+  }
+}
