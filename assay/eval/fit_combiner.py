@@ -16,7 +16,7 @@ from pathlib import Path
 
 import yaml
 
-from assay.eval.run import labelled_rows
+from assay.eval.run import LabelRow, labelled_rows
 from assay.runs import new_run, write_summary
 from assay.stages.combine import CrossFit, Features, choose_l2, fit, folds
 
@@ -59,25 +59,37 @@ def select_features(
     ]
 
 
-def load_features(*stage_runs: Path) -> dict[tuple[str, str], dict[str, float]]:
-    """(instance, submitter) -> {"stage.feature": value}, joined over runs on the same pairs."""
+Rows = dict[tuple[str, str], dict[str, float] | None]
+
+
+def load_features(*stage_runs: Path) -> Rows:
+    """(instance, submitter) -> {"stage.feature": value}, joined over runs on the same pairs.
+    None: at least one of the runs has no evidence for the pair."""
     first, *rest = (_load_run(r) for r in stage_runs)
     for other in rest:
         if other.keys() != first.keys():
             raise ValueError("the stage runs cover different pairs")
         for key, features in other.items():
-            first[key] |= features
+            got = first[key]
+            first[key] = None if got is None or features is None else got | features
     return first
 
 
-def _load_run(stage_run: Path) -> dict[tuple[str, str], dict[str, float]]:
-    out = {}
+def evidence_rows(
+    labels: Sequence[LabelRow], features: Rows
+) -> list[tuple[LabelRow, dict[str, float]]]:
+    """The labelled pairs a model can be fitted on. A pair in no run at all is a KeyError."""
+    joined = [(r, features[r.instance_id, r.submitter]) for r in labels]
+    return [(r, x) for r, x in joined if x is not None]
+
+
+def _load_run(stage_run: Path) -> Rows:
+    out: Rows = {}
     for line in (stage_run / "outputs" / "stages.jsonl").read_text("utf-8").splitlines():
         r = json.loads(line)
-        if r["stages"] is None:
-            raise ValueError(f"no stage results for {r['instance_id']} by {r['submitter']}")
-        out[r["instance_id"], r["submitter"]] = {
-            f"{s}.{f}": v for s, got in r["stages"].items() for f, v in got["features"].items()
+        stages = r["stages"]
+        out[r["instance_id"], r["submitter"]] = stages and {
+            f"{s}.{f}": v for s, got in stages.items() for f, v in got["features"].items()
         }
     return out
 
@@ -86,8 +98,9 @@ def main(config_path: Path = Path("config/combiner.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     features = load_features(*map(Path, cfg["stage_runs"]))
     labels = labelled_rows(Path(cfg["labels"]))
-    rows = [features[r.instance_id, r.submitter] for r in labels]
-    y, groups = [r.label for r in labels], [r.instance_id for r in labels]
+    fitted = evidence_rows(labels, features)
+    rows = [x for _, x in fitted]
+    y, groups = [r.label for r, _ in fitted], [r.instance_id for r, _ in fitted]
     run_dir = new_run(cfg, cfg["seed"])
     models = {}
     for variant, stages in cfg["variants"].items():
@@ -108,9 +121,10 @@ def main(config_path: Path = Path("config/combiner.yaml")) -> None:
         v: {"final": m.final.l2, "folds": [x.l2 for x in m.folds]} for v, m in models.items()
     }
     summary = {
-        "pairs": len(y),
-        "wrong": sum(y),
-        "instances": len(set(groups)),
+        "pairs": len(labels),
+        "wrong": sum(r.label for r in labels),
+        "instances": len({r.instance_id for r in labels}),
+        "not_fitted": len(labels) - len(fitted),  # no evidence in one of the stage runs
         "l2": strengths,
     }
     write_summary(run_dir, summary)

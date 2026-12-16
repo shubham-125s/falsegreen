@@ -110,6 +110,7 @@ def run_eval(
         "pairs": len(rows),
         "wrong": sum(r.label for r in rows),
         "verdicts": {v: verdicts[v] for v in ("trust", "review", "reject")},
+        "without_evidence": sum(p.no_evidence for p in preds),
     })  # fmt: skip
 
 

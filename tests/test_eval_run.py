@@ -139,6 +139,7 @@ def test_eval_run_writes_a_summary(tmp_path: Path) -> None:
         "pairs": 8,
         "wrong": 2,
         "verdicts": {"trust": 8, "review": 0, "reject": 0},
+        "without_evidence": 0,
     }
 
 
