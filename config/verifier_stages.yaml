@@ -1,0 +1,7 @@
+# The stage 1-2 verifiers of assay/eval/verifiers.py.
+stages: config/stages_dev.yaml
+combiner_run: TBD    # run folder written by assay.eval.fit_combiner
+variants:
+  stages12: [static, suite]
+  stage1: [static]
+  stage2: [suite]

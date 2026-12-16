@@ -196,7 +196,9 @@ def write_report(run_dir: Path, cfg: dict[str, Any], verifier: str) -> Path:
         "|---|---|---|",
         f"| {vcount['trust']} | {vcount['review']} | {vcount['reject']} |",
         "",
-        f"Wrong patches let through (verdict trust): {let_through} of {pos}",
+        f"Wrong patches let through (verdict trust): {let_through} of {pos}"
+        if vcount["trust"] or vcount["reject"]
+        else "No verdict thresholds yet: they are set in M6, so every patch is marked `review`.",
         "",
         "## Metrics",
         "",

@@ -17,13 +17,14 @@ from pathlib import Path
 import yaml
 
 from assay.eval.run import LabelRow, PairLoader, dev_pair_loader, labelled_rows
+from assay.eval.verifiers import suite_stage
 from assay.runs import new_run, write_summary
 from assay.sandbox.batch import run_batch, workers_for
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
 from assay.stages.base import Stage, StageContext
 from assay.stages.static import StaticStage
-from assay.stages.suite import SuiteStage, suite_executed
+from assay.stages.suite import suite_executed
 
 Key = tuple[str, str, str]  # instance_id, repo, submitter
 
@@ -90,13 +91,7 @@ def main(config_path: Path = Path("config/stages_dev.yaml")) -> None:
     workers = workers_for(ncpu, mem, gib, float(cfg["cpus"]))
     stages: list[Stage] = [
         StaticStage(),
-        SuiteStage(
-            cfg["timeout_s"],
-            cfg["file_timeout_s"],
-            cfg["jobs"],
-            cfg["base_runs"],
-            cfg["retry_timeout_s"],
-        ),
+        suite_stage(cfg),
     ]
     load = dev_pair_loader(Path(cfg["dataset"]), Path(cfg["experiments"]))
     print(f"{len(rows)} pairs, {workers} workers", flush=True)

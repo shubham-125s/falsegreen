@@ -143,12 +143,14 @@ class SuiteStage:
         jobs: int = 2,
         base_runs: int = 2,
         retry_timeout_s: int = 0,
+        evidence_limit: int = 20,
     ) -> None:
         """`retry_timeout_s`: limit for a second try of the files that hit the per-file limit,
         run without the rest of the suite. 0 means no second try."""
         self.timeout_s, self.file_timeout_s = timeout_s, file_timeout_s
         self.jobs, self.base_runs = jobs, base_runs
         self.retry_timeout_s = retry_timeout_s
+        self.evidence_limit = evidence_limit
 
     def run(self, instance: Instance, candidate: Candidate, context: StageContext) -> StageResult:
         sandbox = context.sandbox
@@ -208,7 +210,7 @@ class SuiteStage:
             "patch_not_applied": float(not applied),
             "share_of_files_compared": len(compared) / len(stable),
         }
-        evidence = [f"newly failing: {t}" for t in names[:20]]
+        evidence = [f"newly failing: {t}" for t in names[: self.evidence_limit]]
         evidence += [f"no result with the patch: {f}" for f in lost[:10]]
         evidence += [
             f"no result at the base commit: {f}"
