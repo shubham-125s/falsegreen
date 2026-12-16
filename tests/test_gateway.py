@@ -9,7 +9,7 @@ from typing import Any, Literal, cast
 
 import anthropic
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from assay.llm.gateway import (
     AnthropicProvider,
@@ -171,7 +171,7 @@ def test_invalid_schema_reply_raises_but_is_billed_and_not_cached(
 ) -> None:
     gateway, provider = make_gateway(provider=ScriptedProvider(text='{"verdict": "maybe"}'))
     for _ in range(2):
-        with pytest.raises(ValidationError):
+        with pytest.raises(LLMError, match="does not fit Verdict"):
             gateway.complete(MSGS, "m", Verdict)
     assert len(provider.calls) == 2
     assert [e.cost_usd for e in ledger(gateway)] == [pytest.approx(CALL_COST)] * 2

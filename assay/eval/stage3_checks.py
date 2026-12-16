@@ -92,6 +92,12 @@ def main(config_path: Path = Path("config/stage3_checks.yaml")) -> None:
             names = select_features(list(rows[0]), entries, comb["excluded_features"])
             s = out_of_fold(rows, y, groups, names, l2s, models[v].fold_of)
             row[v] = round(average_precision(y, s), 4)
+            rest = [
+                i for i, r in enumerate(labels) if [r.instance_id, r.submitter] != cfg["leave_out"]
+            ]
+            row[f"{v}, without the outlier"] = round(
+                average_precision([y[i] for i in rest], [s[i] for i in rest]), 4
+            )
         strength.append(row)
         print(row, flush=True)
     _write(run_dir / "outputs" / "strength.csv", strength)
@@ -104,6 +110,7 @@ def main(config_path: Path = Path("config/stage3_checks.yaml")) -> None:
     pool = PeerPool(Path(diff["experiments"]), diff["diff"]["peers"], diff["seed"])
     box, limit = cached_docker(diff), diff["diff"]["probe_timeout_s"]
     cases: list[dict[str, object]] = []
+    on_bug: Counter[str] = Counter()  # issue checks that fail on base and that some patch passes
     for lr in labels:
         pair = load(lr.instance_id, lr.repo, lr.submitter)
         peers = pool.peers(lr.instance_id, pair.candidate)
@@ -115,7 +122,14 @@ def main(config_path: Path = Path("config/stage3_checks.yaml")) -> None:
                 for patch in (None, pair.candidate.patch, *(p.patch for p in peers))
             )
             for i, probe in enumerate(batch):
-                case = majority_case(base[i], mine[i], [v for o in others if (v := o[i])])
+                votes = [v for o in others if (v := o[i])]
+                seen = [r for r in (mine[i], *votes) if r]
+                b = base[i]
+                fails_before = kind == "issue" and probe["fails_before_fix"] and b and b[0] != "ok"
+                if fails_before and len(votes) >= MIN_VOTES and any(r[0] == "ok" for r in seen):
+                    failing = 2 * sum(r[0] != "ok" for r in votes) > len(votes)
+                    on_bug["most other patches fail" if failing else "they do not"] += 1
+                case = majority_case(b, mine[i], votes)
                 if case:
                     cases.append(
                         {
@@ -124,6 +138,7 @@ def main(config_path: Path = Path("config/stage3_checks.yaml")) -> None:
                             "label": lr.label,
                             "kind": kind,
                             "case": case,
+                            "expects_change": probe.get("issue_expects_change", ""),
                             "purpose": probe["purpose"],
                         }
                     )
@@ -137,6 +152,7 @@ def main(config_path: Path = Path("config/stage3_checks.yaml")) -> None:
             )
             for v in (0, 1)
         },
+        "valid_issue_checks_per_patch": dict(sorted(on_bug.items())),
         "cache_misses": len(box.run_seconds),
     }
     write_summary(run_dir, summary)

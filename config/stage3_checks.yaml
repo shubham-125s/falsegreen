@@ -3,3 +3,4 @@ combiner: config/combiner.yaml
 combiner_run: runs/20261216T131552Z-c6a317
 diff: config/diff_dev.yaml
 probe_run: runs/20261216T122127Z-e37bff   # all 200 probe sets
+leave_out: [sympy__sympy-23950, 20240820_honeycomb]   # this patch breaks 208 test files

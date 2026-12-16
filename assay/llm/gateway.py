@@ -16,7 +16,7 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 import anthropic
 import yaml
-from pydantic import BaseModel, ConfigDict, NonNegativeFloat, PositiveFloat
+from pydantic import BaseModel, ConfigDict, NonNegativeFloat, PositiveFloat, ValidationError
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 DEFAULT_MAX_TOKENS = 8192
@@ -314,7 +314,10 @@ def _finish(
     if schema is not None:
         if reply.stop_reason != "end_turn":
             raise LLMError(f"no structured output: stop_reason={reply.stop_reason}")
-        parsed = schema.model_validate_json(reply.text)
+        try:
+            parsed = schema.model_validate_json(reply.text)
+        except ValidationError as e:
+            raise LLMError(f"reply does not fit {schema.__name__}: {e}") from e
     cost = price.cost(reply.input_tokens, reply.output_tokens)
     return Completion(
         text=reply.text,
