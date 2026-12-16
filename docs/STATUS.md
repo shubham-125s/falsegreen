@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M6 in progress on branch `m6`; M5 is merged to `main`
-**Last session:** 2026-12-16, M6: B1, stage 5, cascade and frontier on dev; reviewed, not merged
+**Current milestone:** M6 is merged to `main`; next is the decision on D-043 and the data for M7
+**Last session:** 2026-12-16, M6: B1, stage 5, cascade and frontier on dev; reviewed and merged
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -47,7 +47,7 @@
   - Clean-up after a second review: OpenRouter removed, scoring can no longer pay for model calls (D-041). Replaying the main scoring run afterwards gave the same predictions, verdicts, costs and labels (`runs/20261216T145623Z-873a51` against `runs/20261216T133215Z-5f01a6`).
 
 ## In progress
-- M6 (D-043, D-044), branch `m6`, finished but not merged:
+- M6 (D-043, D-044), merged to `main`:
   - B1, stage 5, cascade, frontier, second judge (GLM 5) on the 30 pilot pairs, independent review. H3 on dev reads "inconclusive" (`docs/RESULTS.md`).
   - Acceptance: frontier plot and table from committed runs **met** (`runs/20261216T171225Z-3374ae`); thresholds frozen in `config/router.yaml` with the commit **met**; honest H3 verdict **met** after the review's corrections.
   - The cascade is not usable yet: it never says `trust`, and 6 of 8 wrong patches never reach the judge.
