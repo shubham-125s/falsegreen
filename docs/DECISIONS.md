@@ -151,7 +151,7 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - Equal-mass ECE bins split tied scores by the canonical (instance_id, submitter) order (above), so a bin boundary can fall inside a tie.
 
 ## D-024 M4 stage 2: the whole suite, on EC2, and files that run out of time
-- **What runs.** Every test file that exists at the base commit, one process per file, twice on base and once with the patch. A new failure counts only if a rerun of the failing files with the patch shows it again. Test files are reset to the base commit after the patch, so a patch cannot hide a regression by editing tests.
+- **What runs.** Every test file that exists at the base commit, one process per file, twice on base and once with the patch. A new failure counts only if a rerun of the failing files with the patch shows it again. Test files are reset to the base commit after the patch, so a patch cannot hide a regression by editing a test file. Helper files such as `conftest.py` are not reset, so it could still change test outcomes through those.
 - **Trial first** (`runs/20261215T094834Z-cddc3b`, one instance per repo, chosen without labels): every file of all three suites finished, the slowest in 991 s. So no test is left out and no sampling rule was needed.
 - **Full dev run** on one EC2 `c6i.4xlarge` with 8 containers (paid from the human's AWS credits): `runs/20261215T104424Z-583aa0`, evidence for all 149 pairs.
 - **Lost files.** Under load, three slow sympy files (`test_ode.py`, `test_single.py`, `test_partfrac.py`) hit the 300 s limit per file. They were lost on base too, so they dropped out of the comparison without a trace. Fix (`ad0a672`): lost files run again alone with a 1500 s limit, in base, patched and confirmation runs, and a file that still has no base result is named in the evidence. Rerun from the cache plus 42 new container runs: `runs/20261216T012116Z-804f71`. No file is lost and no result changed. This run feeds the combiner.
@@ -169,3 +169,15 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - The check planned in D-021 ran on EC2, uncached and one at a time: `runs/20261215T193521Z-6eeca1`. sympy-13480 (779 s) and sympy-13551 (583 s) finish within the 900 s limit, so they would be `extended`; in the label table they are `official`, because both were slower when they were labelled. The other five official-mode instances time out again, and sympy-13757 stays extended (191 s).
 - Consequence: the labels of those two instances come from fewer tests than the rule gives on a quiet machine. A breakage outside the official files would be missed there.
 - Dev labels are not changed now: the verifier results have been seen, and a relabelling should be decided together with the question of more data (STATUS, before M7). For the test split, label the gold runs one at a time on a quiet machine.
+
+## D-027 M4 independent review
+- Reviewer subagent on `5711e8b`: all three acceptance criteria met, no leakage, no blocking issue. It rebuilt the nested fit with its own code (same strengths in every fold, predictions within 2e-9) and recomputed every figure in both tables of `docs/RESULTS.md`.
+- Fixed (`f8a05a8`):
+  - Ablation intervals are plain 95%, as pre-registered, and the H1 rule is applied to stages 1-2 only. New comparison: `runs/20261216T032434Z-0149a8`; it replaces `runs/20261216T024415Z-fed78b`, which used 98.33% for all. The reports of the single ablation runs still show 98.33% for PR-AUC.
+  - Stage 2 now reports a new failure that it could not confirm because the file ran out of time again, and files that never started because of the overall limit. Neither happened on dev; a replay of all 149 pairs gives the same results.
+  - `docs/RESULTS.md`: the ROC-AUC below 0.5 is explained (pooled fold models) instead of called "no better than chance".
+- Recorded, not fixed:
+  - A `StageError` in a verifier stops the whole eval run. Before M7: fill the cache with a batch run first, and fix how pairs without evidence are scored.
+  - The import scan for stages would not catch a stage that opens the label file by path. None does.
+  - `fit_combiner.main` and `overlap.main` have no test of their own; the reviewer reproduced their outputs.
+  - The largest strength in the grid (300) is chosen in some folds, so the best value may lie outside it. Not retuned.

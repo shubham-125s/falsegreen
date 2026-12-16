@@ -6,20 +6,23 @@ Draft. Every figure comes from the run named next to it. Dev figures are develop
 
 **On dev, stages 1-2 do not show a clear gain over B0.** The combined score has a PR-AUC of 0.092 against 0.054 for B0. The difference is +0.039, below the pre-registered margin of 0.10, and its interval includes 0. Applied to dev, the H1 rule gives "inconclusive". This is not a decision on H1.
 
-Sample: 149 labelled pairs from 51 instances (37 sympy, 10 pytest, 4 pylint). Only 8 patches are wrong, and they come from 5 instances. Intervals resample instances, so they are very wide.
+Sample: 149 labelled pairs from 51 instances (37 sympy, 10 pytest, 4 pylint). Only 8 patches are wrong, and they come from 5 instances. With so few positive instances every interval is very wide. They come from 2,000 bootstrap resamples of instances; 13 of these contain no wrong patch and are dropped.
 
-| system | PR-AUC (98.33%) | difference from B0 (98.33%) | ROC-AUC (95%) | recall at 10% false alarms (95%) |
+| system | PR-AUC | difference in PR-AUC from B0 | ROC-AUC (95%) | recall at 10% false alarms (95%) |
 |---|---|---|---|---|
 | B0 | 0.054 [0.007, 0.127] | | 0.500 | 0.000 |
 | **Stages 1-2 (primary)** | 0.092 [0.009, 0.241] | +0.039 [-0.007, +0.192] | 0.467 [0.138, 0.678] | 0.125 [0.000, 0.400] |
-| Stage 1 alone (ablation) | 0.174 [0.014, 0.514] | +0.121 [-0.020, +0.498] | 0.445 [0.145, 0.792] | 0.125 [0.000, 0.400] |
-| Stage 2 alone (ablation) | 0.238 [0.014, 1.000] | +0.184 [+0.000, +0.986] | 0.727 [0.402, 0.933] | 0.250 [0.000, 0.667] |
+| Stage 1 alone (ablation) | 0.174 [0.019, 0.443] | +0.121 [-0.014, +0.399] | 0.445 [0.145, 0.792] | 0.125 [0.000, 0.400] |
+| Stage 2 alone (ablation) | 0.238 [0.030, 0.655] | +0.184 [+0.010, +0.606] | 0.727 [0.402, 0.933] | 0.250 [0.000, 0.667] |
 
-Runs: B0 `runs/20261214T174345Z-deae51`, stages 1-2 `runs/20261216T022615Z-ef87b5`, stage 1 `runs/20261216T022802Z-421ef6`, stage 2 `runs/20261216T022907Z-48a671`, comparison `runs/20261216T024415Z-fed78b`. Scores are out of fold: no pair is scored by a model that saw its instance.
+PR-AUC intervals are 98.33% for B0 and the primary system, and plain 95% for the ablations, which are exploratory (pre-registration, Multiplicity).
 
-- The ROC-AUC of the combined score is below 0.5, so over all pairs it ranks no better than chance.
-- Both ablations have a higher point estimate than the combined score. With 8 positives this ordering is not reliable, and choosing a system by it would be tuning on noise. The primary system stays the pre-registered one.
-- The fitted weights are unstable. The chosen regularisation strength ranges from 1 to 300 across the five folds, and 5 of the 15 weights change sign between folds (`runs/20261216T022403Z-269d0d/outputs/coefficients.csv`). They should not be read as feature importance.
+Runs: B0 `runs/20261214T174345Z-deae51`, stages 1-2 `runs/20261216T022615Z-ef87b5`, stage 1 `runs/20261216T022802Z-421ef6`, stage 2 `runs/20261216T022907Z-48a671`, comparison `runs/20261216T032434Z-0149a8`. Scores are out of fold: no pair is scored by a model that saw its instance.
+
+- The combined score's ROC-AUC is below 0.5, but this does not show that the features are useless. The figures pool the scores of five fold models with different strengths and intercepts. A fold that holds out more wrong patches has a model with a lower base rate, which pushes those patches down the pooled ranking. This affects the pooled PR-AUCs too, for all three systems. The M7 run uses one model, so it does not have this problem.
+- At 10% false alarms its precision is 0.067; its ECE is 0.064.
+- Both ablations have a higher point estimate than the combined score. The 95% interval of stage 2 alone even excludes 0, but it is one of several exploratory comparisons. With 8 positives this ordering is not reliable, and choosing a system by it would be tuning on noise. The primary system stays the pre-registered one.
+- The fitted weights are unstable. The chosen regularisation strength ranges from 1 to 300 (the largest value allowed) across the five folds, and 5 of the 14 weights that can vary change sign between folds (`runs/20261216T022403Z-269d0d/outputs/coefficients.csv`). They should not be read as feature importance.
 
 ## What stage 2 sees
 
@@ -37,7 +40,7 @@ Stage 2 runs the repository's own test suite, as it is at the base commit, and r
 
 ## Cost
 
-Stages 1-2 make no model call: 0 dollars per verdict. Stage 2 takes 3185 container seconds per verdict on average [2547, 3815] (95%, `runs/20261216T022615Z-ef87b5`), measured with 8 containers side by side. That includes two runs of the whole suite on the base commit, which patches of the same instance could share.
+Stages 1-2 make no model call: 0 dollars of model spend per verdict. Machine time is not priced here; the stage 2 runs used a paid EC2 machine. Stage 2 takes 3185 container seconds per verdict on average [2547, 3815] (95%, `runs/20261216T022615Z-ef87b5`), measured with 8 containers side by side. That includes two runs of the whole suite on the base commit, which patches of the same instance could share.
 
 ## Limits
 

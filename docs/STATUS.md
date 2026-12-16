@@ -27,7 +27,7 @@
   - `make eval VERIFIER=b0` reproduces the same report twice: **met**. `runs/20261214T174345Z-deae51` and `runs/20261214T174449Z-c1a9ca`: report, plots, predictions, labels and `summary.json` byte-identical.
   - The report states sample size and flags intervals too wide to conclude: **met** (B0's PR-AUC and ECE intervals are flagged).
 - M3 review: independent reviewer subagent; criteria met, no leakage. Fixes in `446840b`; deferred items in D-023.
-- M4 verifier stages 1-2 (D-024 to D-026):
+- M4 verifier stages 1-2 (D-024 to D-027):
   - `assay/stages/`: common `Stage` interface, stage 1 (static features), stage 2 (whole existing suite on base and patch), combiner (L2 logistic regression, pure Python). `assay/eval/`: batch run, combiner fit, stage verifiers, paired comparison, label-overlap check.
   - Commands: `make eval VERIFIER=stages12` (also `stage1`, `stage2`); `uv run python -m assay.eval.compare runs/<b0> runs/<other> ...`.
   - Dev result: no clear gain over B0 (`docs/RESULTS.md`). PR-AUC 0.092 against 0.054, difference +0.039 [-0.007, +0.192]. Development figures only.
@@ -35,6 +35,7 @@
   - Stage unit tests with fake sandbox results: **met** (`tests/test_stages.py`, `tests/test_stage_run.py`, `tests/test_combine.py`); no stage can import gold data (`tests/test_stages_no_gold.py`).
   - Report on dev with CIs and an honest verdict on H1 in `docs/RESULTS.md`: **met** (dev reads "inconclusive"; H1 is decided in M7).
   - Coefficients saved: **met** (`runs/20261216T022403Z-269d0d/outputs/coefficients.csv`).
+- M4 review: independent reviewer subagent; criteria met, no leakage, nothing blocking. Fixes in `f8a05a8`; open items in D-027.
 
 ## In progress
 - Nothing. M5 has not been started.
@@ -54,6 +55,7 @@ EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this bu
 - Docker Desktop on WSL can hang under memory pressure (D-018); runs that never finish are `infra_error`, never labels, and are retried.
 - From the M2 review (D-021): the cache key uses the image tag, not its digest; `git_sha` marks a run `-dirty` for untracked outputs as well as code edits; no test covers the pilot turning a failed job into an `infra_error` row.
 - From the M3 review (D-023): the labels path is not checked against the test split; `make report` on a run made before `446840b` rewrites that run's report in the newer format.
+- From the M4 review (D-027): a stage without evidence stops the whole eval run, so before M7 fix how such pairs are scored; dev scores pool five fold models, which distorts pooled ROC-AUC and PR-AUC.
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
