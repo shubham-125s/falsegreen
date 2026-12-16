@@ -51,7 +51,8 @@ def build_script(
         PIP_OFFLINE + ln.removeprefix(PIP) if ln.startswith(PIP) else ln
         for ln in eval_script.splitlines()
     ]
-    if not extended:
+    added = re.findall(r"^diff --git a/\S+ b/(\S+)\nnew file mode", test_patch, flags=re.M)
+    if not extended and not added:
         return "\n".join(lines) + "\n"
     checkout = f"git checkout {base} {joined}"
     if checkout not in lines:
@@ -68,22 +69,26 @@ def build_script(
     out: list[str] = []
     in_tests = replaced = False
     for ln in lines:
-        if ln == checkout and not any(x.startswith("E_FILES=") for x in out):
+        if extended and ln == checkout and not any(x.startswith("E_FILES=") for x in out):
             out += define
         if START in ln:
             in_tests = True
         elif END in ln:
             in_tests = False
         if ln == checkout:
-            ln = ln.removesuffix(joined) + "$E_FILES"
-        elif in_tests and (command := _without_files(ln, files)) != ln:
+            listed = "$E_FILES" if extended else joined
+            ln = f"git checkout {base} {listed}"
+            if added:  # git resets nothing if one of the files does not exist at the base commit
+                at_base = f"$(git ls-tree -r --name-only {base} -- {listed})"
+                ln = f"git checkout {base} {at_base}; rm -f {' '.join(added)}"
+        elif extended and in_tests and (command := _without_files(ln, files)) != ln:
             # one process per file, as the harness runs its files: no cross-file interference,
             # and a file that fails to import affects only itself
             if repo == "django/django":
                 command = f'echo "{DJANGO_FILE}$f"; {by_module(command)}'
             ln, replaced = f'for f in $E_FILES; do {command} "$f"; done', True
         out.append(ln)
-    if not replaced:  # otherwise the official files would run and pass for the extended set
+    if extended and not replaced:  # the official files would run and pass for the extended set
         raise ValueError("the test command does not end with the official files")
     return "\n".join(out) + "\n"
 

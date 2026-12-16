@@ -22,6 +22,7 @@ from assay.sandbox.testlog import (
     END,
     PIP_OFFLINE,
     START,
+    apply_failed,
     by_module,
     files_pattern,
     parse_log,
@@ -115,7 +116,7 @@ def on_base(script: str) -> str:
 def suite_executed(r: RunResult) -> bool:
     """Evidence (and safe to cache): the patch did not apply, or the tests started and then
     either finished or hit the overall time limit."""
-    return "ASSAY_APPLY_FAILED" in r.log or (START in r.log and (r.timed_out or END in r.log))
+    return apply_failed(r.log) or (START in r.log and (r.timed_out or END in r.log))
 
 
 @dataclass
@@ -228,8 +229,8 @@ class SuiteStage:
             raise StageError(f"{instance.instance_id}: no test passes at the base commit")
 
         run, log = measure(patched)
-        applied = "ASSAY_APPLY_FAILED" not in log
-        bad = newly_failing(stable, run)
+        applied = not apply_failed(log)
+        bad = newly_failing(stable, run) if applied else {}
         unconfirmed: list[str] = []
         if bad:  # a regression counts only if it shows again
             second, _ = measure(patched, sorted(bad))

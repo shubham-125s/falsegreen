@@ -147,6 +147,12 @@ def parse_log(repo: str, log: str) -> dict[str, str]:
     return _pytest(block, options=repo in ("psf/requests", "pylint-dev/pylint"))
 
 
+def apply_failed(log: str) -> bool:
+    """No fallback applied the patch, or the last one undid it: after `git apply --reject` applied
+    a part, `patch --batch` takes that part for an already applied patch and reverses it."""
+    return "ASSAY_APPLY_FAILED" in log or "Assuming -R." in log.split(START, 1)[0]
+
+
 # bash's report of a child killed by SIGKILL (the OOM killer): its tests are missing, not failed
 KILLED = re.compile(r"line \d+: +\d+ Killed")
 
@@ -158,7 +164,7 @@ def executed(r: RunResult) -> bool:
     Anything else (a container that never started or died, an OOM kill) is no evidence about
     the patch and must never become a label: "tests missing" would read as "wrong".
     """
-    if "ASSAY_APPLY_FAILED" in r.log:
+    if apply_failed(r.log):
         return True
     if START not in r.log:
         return False

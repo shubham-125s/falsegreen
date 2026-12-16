@@ -29,7 +29,7 @@ from assay.runs import new_run, write_summary
 from assay.sandbox.batch import run_batch, workers_for
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox, RunResult, Sandbox, with_patch
-from assay.sandbox.testlog import executed
+from assay.sandbox.testlog import apply_failed, executed
 
 
 class Row(BaseModel):
@@ -110,7 +110,7 @@ def label_instance(
         secs = sum(r.seconds for r in runs)
         unlabelled = (
             "apply_failed"
-            if any("ASSAY_APPLY_FAILED" in r.log for r in runs)
+            if any(apply_failed(r.log) for r in runs)
             else "infra_error"
             if not all(executed(r) for r in runs)
             else "timeout"
