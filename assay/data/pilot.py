@@ -144,7 +144,7 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     insts = {i.instance_id: i for i in load_instances(dataset)}
     golds = load_gold(dataset)
     cache = Path("data/raw/experiments")
-    dev = dev_ids()
+    dev = dev_ids(part=cfg.get("part", "dev"))  # see READABLE in assay/data/split.py
     pool = lb.plausible(cache, dev)
     by_repo: dict[str, list[str]] = defaultdict(list)
     for iid in dev:
