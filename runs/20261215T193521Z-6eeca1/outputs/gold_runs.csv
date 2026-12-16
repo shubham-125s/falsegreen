@@ -1,0 +1,9 @@
+instance_id,seconds,timed_out,evidence
+sympy__sympy-13480,778.9,False,True
+sympy__sympy-13551,582.8,False,True
+sympy__sympy-13757,190.9,False,True
+sympy__sympy-17318,900.2,True,True
+sympy__sympy-20154,900.2,True,True
+sympy__sympy-23413,900.2,True,True
+sympy__sympy-23534,900.2,True,True
+sympy__sympy-24539,900.2,True,True

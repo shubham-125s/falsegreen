@@ -1,0 +1,17 @@
+# D-021: does e_mode depend on the machine? Uncached gold runs of E, one at a time, for the 7
+# dev instances that fell back to the official files and sympy-13757 (887 s in M2).
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+instances:
+  - sympy__sympy-13480
+  - sympy__sympy-13551
+  - sympy__sympy-13757
+  - sympy__sympy-17318
+  - sympy__sympy-20154
+  - sympy__sympy-23413
+  - sympy__sympy-23534
+  - sympy__sympy-24539
+seed: 20261206
+timeout_s: 900       # the limit used for the labels
+docker: docker
+memory: 2g
+cpus: "2"

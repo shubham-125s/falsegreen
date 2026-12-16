@@ -1,4 +1,4 @@
-"""Verifier interface, registry and the B0 baseline.
+"""Verifier interface, registry, the B0 baseline and the stage 1-2 verifiers.
 
 A verifier sees one `Pair`: the instance (verifier-visible fields only, hard rule 1) and one
 candidate patch. Labels and gold data never reach it; the eval runner joins labels only
@@ -7,12 +7,22 @@ after every prediction is made.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Literal, Protocol
+import json
+from collections.abc import Callable, Sequence
+from functools import partial
+from pathlib import Path
+from typing import Any, Literal, Protocol
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from assay.data.models import Candidate, Instance
+from assay.sandbox.cache import CachedSandbox
+from assay.sandbox.docker import DockerSandbox
+from assay.stages.base import Stage, StageContext
+from assay.stages.combine import CrossFit
+from assay.stages.static import StaticStage
+from assay.stages.suite import SuiteStage, suite_executed
 
 Verdict = Literal["trust", "review", "reject"]
 
@@ -29,8 +39,9 @@ class Prediction(BaseModel):
     submitter: str
     p_wrong: float = Field(ge=0.0, le=1.0)
     verdict: Verdict
-    dollars: float = Field(ge=0.0)  # model spend for this verdict (from the ledger)
-    seconds: float = Field(ge=0.0)  # wall-clock time this verifier added, sandbox included
+    # Original container time of results served from the cache. Dollars and wall-clock time are
+    # measured by the eval runner, never reported by the verifier (pre-registration, Cost).
+    replayed_seconds: float = Field(default=0.0, ge=0.0)
 
 
 class Verifier(Protocol):
@@ -53,9 +64,72 @@ class B0:
             submitter=pair.candidate.submitter,
             p_wrong=0.0,
             verdict="trust",
-            dollars=0.0,
-            seconds=0.0,
         )
 
 
-REGISTRY: dict[str, Callable[[], Verifier]] = {"b0": B0}
+class StagesVerifier:
+    """Runs the stages and turns their features into P(wrong).
+
+    An instance the combiner was trained on is scored by the fold model that left it out. The
+    verdict is always `review`: the two thresholds are set in M6 (pre-registration)."""
+
+    def __init__(
+        self, name: str, stages: Sequence[Stage], context: StageContext, combiner: CrossFit
+    ) -> None:
+        self.name, self.stages, self.context, self.combiner = name, stages, context, combiner
+
+    def _executed(self) -> float:
+        """Container seconds run (not replayed) so far; the eval runner's clock has these."""
+        seconds: list[float] = getattr(self.context.sandbox, "run_seconds", [])
+        return sum(seconds)
+
+    def predict(self, pair: Pair) -> Prediction:
+        before = self._executed()
+        got = {s.name: s.run(pair.instance, pair.candidate, self.context) for s in self.stages}
+        executed = self._executed() - before
+        x = {f"{n}.{f}": v for n, r in got.items() for f, v in r.features.items()}
+        return Prediction(
+            instance_id=pair.instance.instance_id,
+            submitter=pair.candidate.submitter,
+            p_wrong=self.combiner.model_for(pair.instance.instance_id).prob(x),
+            verdict="review",
+            replayed_seconds=max(0.0, sum(r.seconds for r in got.values()) - executed),
+        )
+
+
+def suite_stage(cfg: dict[str, Any], evidence_limit: int = 20) -> SuiteStage:
+    return SuiteStage(
+        cfg["timeout_s"],
+        cfg["file_timeout_s"],
+        cfg["jobs"],
+        cfg["base_runs"],
+        cfg["retry_timeout_s"],
+        evidence_limit,
+    )
+
+
+def cached_docker(cfg: dict[str, Any]) -> CachedSandbox:
+    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
+    return CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
+
+
+def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
+    """`name` is a variant in the combiner run named by the config."""
+    cfg = yaml.safe_load(config.read_text("utf-8"))
+    run_cfg = yaml.safe_load(Path(cfg["stages"]).read_text("utf-8"))
+    models = json.loads((Path(cfg["combiner_run"]) / "outputs" / "models.json").read_text("utf-8"))
+    available: dict[str, Stage] = {"static": StaticStage(), "suite": suite_stage(run_cfg)}
+    return StagesVerifier(
+        name,
+        [available[s] for s in cfg["variants"][name]],
+        StageContext(sandbox=cached_docker(run_cfg)),
+        CrossFit.model_validate(models[name]),
+    )
+
+
+REGISTRY: dict[str, Callable[[], Verifier]] = {
+    "b0": B0,
+    "stages12": partial(stages_verifier, "stages12"),
+    "stage1": partial(stages_verifier, "stage1"),
+    "stage2": partial(stages_verifier, "stage2"),
+}

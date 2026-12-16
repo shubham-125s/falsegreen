@@ -1,0 +1,13 @@
+# M4: how long does a full existing suite take? One dev instance per repo: the highest-numbered
+# labelled one (newest code, largest suite), chosen without looking at the labels.
+labels: data/labels/dev.csv
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206
+timeout_s: 1800      # per run
+file_timeout_s: 300  # per test file
+jobs: 2              # test files at a time, one per container CPU
+docker: docker
+memory: 2g
+cpus: "2"
+cache: runs/cache

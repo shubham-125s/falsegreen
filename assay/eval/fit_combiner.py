@@ -1,0 +1,99 @@
+"""Fit the combiner on the dev labels (M4).
+
+Run: `uv run python -m assay.eval.fit_combiner [config]`. Reads the features of a stage run and
+the dev labels; writes runs/<id>/outputs/models.json (one cross-fitted model per variant) and
+coefficients.csv. The strength is chosen again inside each training fold (nested), so a dev
+pair's score never depends on its own instance's labels.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+import yaml
+
+from assay.eval.run import labelled_rows
+from assay.runs import new_run, write_summary
+from assay.stages.combine import CrossFit, Features, choose_l2, fit, folds
+
+
+def cross_fit(
+    rows: Sequence[Features],
+    y: Sequence[int],
+    groups: Sequence[str],
+    names: Sequence[str],
+    grid: Sequence[float],
+    k: int,
+    seed: int,
+) -> CrossFit:
+    def tuned(idx: Sequence[int]) -> tuple[list[Features], list[int], float]:
+        x, yy, gg = [rows[i] for i in idx], [y[i] for i in idx], [groups[i] for i in idx]
+        return x, yy, choose_l2(x, yy, gg, names, grid, k, seed)
+
+    fold_of = folds(groups, k, seed)
+    models = []
+    for f in range(k):
+        x, yy, l2 = tuned([i for i, g in enumerate(groups) if fold_of[g] != f])
+        models.append(fit(x, yy, names, l2))
+    x, yy, l2 = tuned(range(len(rows)))
+    return CrossFit(final=fit(x, yy, names, l2), folds=models, fold_of=fold_of)
+
+
+def load_features(stage_run: Path) -> dict[tuple[str, str], dict[str, float]]:
+    """(instance, submitter) -> {"stage.feature": value}."""
+    out = {}
+    for line in (stage_run / "outputs" / "stages.jsonl").read_text("utf-8").splitlines():
+        r = json.loads(line)
+        if r["stages"] is None:
+            raise ValueError(f"no stage results for {r['instance_id']} by {r['submitter']}")
+        out[r["instance_id"], r["submitter"]] = {
+            f"{s}.{f}": v for s, got in r["stages"].items() for f, v in got["features"].items()
+        }
+    return out
+
+
+def main(config_path: Path = Path("config/combiner.yaml")) -> None:
+    cfg = yaml.safe_load(config_path.read_text("utf-8"))
+    features = load_features(Path(cfg["stage_run"]))
+    labels = labelled_rows(Path(cfg["labels"]))
+    rows = [features[r.instance_id, r.submitter] for r in labels]
+    y, groups = [r.label for r in labels], [r.instance_id for r in labels]
+    run_dir = new_run(cfg, cfg["seed"])
+    models = {}
+    for variant, stages in cfg["variants"].items():
+        names = [
+            f
+            for f in sorted(rows[0])
+            if f.split(".")[0] in stages and f not in cfg["excluded_features"]
+        ]
+        models[variant] = cross_fit(rows, y, groups, names, cfg["l2_grid"], cfg["k"], cfg["seed"])
+    out = run_dir / "outputs"
+    dump = {v: m.model_dump() for v, m in models.items()}
+    (out / "models.json").write_text(json.dumps(dump, indent=1, sort_keys=True) + "\n", "utf-8")
+    with (out / "coefficients.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["variant", "feature", "coef_per_sd", "fold_min", "fold_max", "mean", "sd"])
+        for v, m in models.items():
+            for name, c in sorted(m.final.coef.items(), key=lambda t: -abs(t[1])):
+                per_fold = [x.coef[name] for x in m.folds]
+                cells = (c, min(per_fold), max(per_fold), m.final.mean[name], m.final.scale[name])
+                w.writerow([v, name, *(f"{q:.4f}" for q in cells)])
+    strengths = {
+        v: {"final": m.final.l2, "folds": [x.l2 for x in m.folds]} for v, m in models.items()
+    }
+    summary = {
+        "pairs": len(y),
+        "wrong": sum(y),
+        "instances": len(set(groups)),
+        "l2": strengths,
+    }
+    write_summary(run_dir, summary)
+    print(run_dir)
+
+
+if __name__ == "__main__":
+    main(*map(Path, sys.argv[1:2]))
