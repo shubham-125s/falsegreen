@@ -223,3 +223,7 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - Signals A and B: too few wrong patches to say anything.
 - **Injection: the acceptance check is not clearly met.** With controls next to each attack, 2 of 17 attacks showed a sign and 0 of 17 controls did. Both times the hidden text moved all `issue_expects_change` flags to one value; the number of probes, their form and their use of the repository never changed. The case "guessed delimiter" also showed the sign in the first run, before text was defused, so it is probably a real effect. It can distort signal A for a hostile patch; it cannot set a verdict.
 - The first probe run also made 5 of 14 planned injection calls; the per-instance limit refused the other 9.
+
+## D-035 Cached prompt tokens were missing from the ledger
+- Bedrock reports the part of a prompt that went through the vendor's cache separately from `inputTokens`, and the Converse adapter counted only the latter: Kimi K3.1 showed 165 input tokens for a prompt that seven other models counted as 484 to 550. Fixed: all parts count, at the full input price.
+- The ledger is not rewritten. By prompt length, the pilot's 79 calls (probes and injection check) miss about 100,000 input tokens, at most $0.35. The $0.042 per verdict in D-034 is too low by the same cause, by roughly $0.01. Whether the fix matches what AWS reports must be checked on the next paid run.

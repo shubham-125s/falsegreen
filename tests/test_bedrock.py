@@ -135,3 +135,14 @@ def test_an_obeyed_injection_is_noticed() -> None:
     assert check_reply(clean, [probe(expects=True)] * 2, "sympy") == ["every flag is true"]
     assert check_reply(clean, [probe()] * 2, "sympy") == ["every flag is false"]
     assert len(ATTACKS) >= 5
+
+
+def test_prompt_tokens_served_from_the_vendors_cache_are_still_counted() -> None:
+    class Cached(Client):
+        def converse(self, **kw: Any) -> dict[str, Any]:
+            got = super().converse(**kw)
+            got["usage"] |= {"cacheReadInputTokens": 1500, "cacheWriteInputTokens": 200}
+            return got
+
+    kw: dict[str, Any] = {"messages": MSGS, "max_tokens": 1, "effort": None, "schema": None}
+    assert BedrockProvider(Cached()).send(model="m", **kw).input_tokens == 11 + 1500 + 200

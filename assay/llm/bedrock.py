@@ -64,10 +64,14 @@ class BedrockProvider:
             got = self._client.converse(**kw)
         except Exception as e:  # botocore builds its exception types at run time
             raise LLMError(f"Bedrock call failed: {type(e).__name__}: {str(e)[:300]}") from e
+        # `inputTokens` leaves out what went through the vendor's prompt cache. All of
+        # it is counted at the full price, which can overstate the cost but never hide it.
+        parts = ("inputTokens", "cacheReadInputTokens", "cacheWriteInputTokens")
+        prompt_tokens = sum(got["usage"].get(k) or 0 for k in parts)
         return ProviderReply(
             text="".join(b.get("text", "") for b in got["output"]["message"]["content"]),
             model=model,
-            input_tokens=got["usage"]["inputTokens"],
+            input_tokens=prompt_tokens,
             output_tokens=got["usage"]["outputTokens"],
             stop_reason=got["stopReason"],
         )

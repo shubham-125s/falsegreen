@@ -49,7 +49,7 @@
 - Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
 
 ## Budget
-LLM spend: $1.74 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033). EC2 for the M5 pilot: 14 minutes of one `c6i.4xlarge`.
+LLM spend: $1.74 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably up to $0.35 too low, because cached prompt tokens were not counted until D-035. EC2 for the M5 pilot: 14 minutes of one `c6i.4xlarge`.
 EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
 
 ## Known limitations
