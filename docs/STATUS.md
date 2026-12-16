@@ -36,9 +36,7 @@
   - Report on dev with CIs and an honest verdict on H1 in `docs/RESULTS.md`: **met** (dev reads "inconclusive"; H1 is decided in M7).
   - Coefficients saved: **met** (`runs/20261216T022403Z-269d0d/outputs/coefficients.csv`).
 - M4 review: independent reviewer subagent; criteria met, no leakage, nothing blocking. Fixes in `f8a05a8`; open items in D-027.
-
-## In progress
-- M5, stage 3 (D-028 to D-034), on branch `m5`:
+- M5, stage 3 (D-028 to D-041), closed on branch `m5`, not yet merged or pushed; one criterion is not met:
   - Done: design fixed in the pre-registration log, probe generation, probe runs, signals A/B/C, combiner variants (`diff.change` etc.), cost accounting for cached replies, the pilot on 10 dev instances, a live injection check with controls.
   - Model: Kimi K3.1 on Amazon Bedrock, after the Claude models turned out not to be available to the human's AWS account (D-032, D-033). AWS access: profile `falsegreen`.
   - Pilot result (D-034): everything runs, but signal C is misled by wrong issue checks, and 2 of 17 injection attacks shifted the model's flags.
@@ -46,7 +44,9 @@
   - Full dev run, ablations, failure cases and H2 text: done (`docs/RESULTS.md`, D-039). H2 on dev reads "inconclusive"; at equal model strengths stage 3 does not help.
   - Acceptance: ablation table with CIs and cost **met**; honest H2 verdict **met**; prompt injection **not met** (2 of 17 attacks shifted the expected-change flags, D-034).
   - Independent review: done, nothing blocking (D-040).
-  - Next: `/wrap`.
+  - Clean-up after a second review: OpenRouter removed, scoring can no longer pay for model calls (D-041). Replaying the main scoring run afterwards gave the same predictions, verdicts, costs and labels (`runs/20261216T145623Z-873a51` against `runs/20261216T133215Z-5f01a6`).
+
+## In progress
 - More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
 
 ## Blocked / questions for the human
