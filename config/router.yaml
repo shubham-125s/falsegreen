@@ -1,0 +1,6 @@
+# Frozen in M6 on the old dev set. Written by assay.eval.fit_router; copied from the run named below.
+commit: e0cc6e8d949a780c0aaf41582702bcd4ca29de58
+escalate_at: 0.05639181361914807
+run: runs/20261216T170536Z-3817ef
+t_reject: 0.07426291026385441
+t_trust: 1.8893780788228206e-42
