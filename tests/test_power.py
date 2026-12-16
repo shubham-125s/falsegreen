@@ -5,6 +5,7 @@ import random
 import pytest
 
 from assay.eval import power
+from assay.eval.bootstrap import decide
 from assay.eval.metrics import average_precision
 
 
@@ -30,7 +31,7 @@ def test_weighted_ap_equals_ap_of_the_resampled_pairs() -> None:
     ],
 )
 def test_decision_is_the_preregistered_rule(d: float, lo: float, hi: float, verdict: str) -> None:
-    assert power.decide(d, lo, hi, margin=0.10) == verdict
+    assert decide(d, lo, hi, margin=0.10) == verdict
 
 
 def test_cluster_estimate_on_known_tables() -> None:

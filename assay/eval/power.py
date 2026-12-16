@@ -28,7 +28,7 @@ from typing import Any
 
 import yaml
 
-from assay.eval.bootstrap import PRIMARY, percentile
+from assay.eval.bootstrap import PRIMARY, decide, percentile
 from assay.eval.run import labelled_rows
 from assay.runs import new_run, write_summary
 
@@ -54,12 +54,6 @@ def weighted_ap(order: Sequence[int], y: Sequence[int], w: Sequence[int]) -> flo
                 tp += w[i]
                 ap += w[i] * tp / seen
     return ap / tp if tp else math.nan
-
-
-def decide(d: float, lo: float, hi: float, margin: float) -> str:
-    if d >= margin and lo > 0:
-        return "supported"
-    return "refuted" if hi < margin else "inconclusive"
 
 
 def cluster_fit(labels: Sequence[Sequence[int]]) -> tuple[float, float]:

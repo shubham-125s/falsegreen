@@ -72,3 +72,12 @@ def interval(stat: Stat, draws: Sequence[list[int]], level: float, point: float)
 def paired(a: Stat, b: Stat, draws: Sequence[list[int]], level: float, point: float) -> Interval:
     """CI of a - b, both computed on the same resamples."""
     return _interval([a(idx) - b(idx) for idx in draws], level, point)
+
+
+def decide(d: float, lo: float, hi: float, margin: float) -> str:
+    """The pre-registered rule of H1 and H2. It decides them only on the M7 test run."""
+    if math.isnan(lo) or math.isnan(hi):
+        return "undefined"
+    if d >= margin and lo > 0:
+        return "supported"
+    return "refuted" if hi < margin else "inconclusive"

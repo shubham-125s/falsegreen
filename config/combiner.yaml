@@ -1,14 +1,21 @@
-# M4: logistic regression on the stage 1-2 features, fit on dev only. All choices were fixed
+# M4, M5: logistic regression on the stage features, fit on dev only. All choices were fixed
 # before the first fit (docs/PREREGISTRATION.md, deviations log, 2026-12-16).
-stage_run: runs/20261216T012116Z-804f71
+stage_runs:
+  - runs/20261216T012116Z-804f71   # stages 1-2 (M4)
+  - runs/20261216T124555Z-e8c2cc   # stage 3 (M5)
 labels: data/labels/dev.csv
 seed: 20261206
 k: 5
 l2_grid: [0.1, 0.3, 1, 3, 10, 30, 100, 300]
-variants:            # stages12 is the primary one; the other two are ablations
+variants:            # primary: stages12 (H1) and stages123 (H2); the others are ablations
   stages12: [static, suite]
   stage1: [static]
   stage2: [suite]
+  stages123: [static, suite, diff]              # H2: against stages12
+  stages12_change: [static, suite, diff.change]
+  stages12_consensus: [static, suite, diff.consensus]
+  stages12_issue: [static, suite, diff.issue]
+  stage3: [diff]
 excluded_features:   # they measure how fast the machine was, not the patch
   - suite.files_lost
   - suite.share_of_files_compared

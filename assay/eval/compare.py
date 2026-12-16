@@ -7,7 +7,6 @@ runs/<id>/report/comparison.md. Differences use the same bootstrap draws for bot
 from __future__ import annotations
 
 import csv
-import math
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -19,16 +18,14 @@ from assay.eval import bootstrap as bs
 from assay.eval import metrics as m
 from assay.runs import new_run, write_summary
 
-H1_MARGIN = 0.10
-H1_SYSTEM = "stages12"  # the only system H1 is about; the others are ablations (95%)
+# (baseline, system): the only comparisons that are primary; all others are exploratory (95%)
+HYPOTHESES = {("b0", "stages12"): ("H1", 0.10), ("stages12", "stages123"): ("H2", 0.05)}
 Metric = Callable[[Sequence[int], Sequence[float]], float]
 
 
-def h1_rule(d: float, lo: float, hi: float) -> str:
-    """The pre-registered decision rule of H1. It decides H1 only on the M7 test run."""
-    if d >= H1_MARGIN and lo > 0:
-        return "supported"
-    return "refuted" if hi < H1_MARGIN else "inconclusive"
+def hypothesis(baseline: str, system: str) -> tuple[str, float] | None:
+    """(name, margin) of the pre-registered hypothesis this comparison is about, if any."""
+    return HYPOTHESES.get((baseline, system))
 
 
 def _load(run: Path) -> tuple[list[tuple[str, str, int]], list[float]]:
@@ -89,7 +86,7 @@ def main(argv: Sequence[str]) -> Path:
         f"# Comparison with {names[base]} on dev",
         "",
         "Differences are system minus baseline, from the same bootstrap draws over instances.",
-        "Development figures: H1 is decided only on the M7 test run.",
+        "Development figures: the hypotheses are decided only on the M7 test run.",
         "",
         "| system | metric | difference | interval | level | undefined resamples |",
         "|---|---|---|---|---|---|",
@@ -97,8 +94,8 @@ def main(argv: Sequence[str]) -> Path:
     values = ["", "| system | PR-AUC | interval | level |", "|---|---|---|---|"]
     summary: dict[str, Any] = {"baseline": names[base]}
     for r in others:
-        primary = names[r] == H1_SYSTEM
-        got, own = compare(base, r, cfg, primary)
+        about = hypothesis(names[base], names[r])
+        got, own = compare(base, r, cfg, about is not None)
         values.append(
             f"| {names[r]} | {own.point:.3f} | [{own.lo:.3f}, {own.hi:.3f}] | {own.level:.2%} |"
         )
@@ -111,10 +108,10 @@ def main(argv: Sequence[str]) -> Path:
             k: {"difference": v.point, "lo": v.lo, "hi": v.hi, "level": v.level}
             for k, v in got.items()
         }
-        if primary:
+        if about:
+            name, margin = about
             d = got["PR-AUC"]
-            rule = "undefined" if math.isnan(d.lo) else h1_rule(d.point, d.lo, d.hi)
-            summary["h1_rule_applied_to_dev"] = rule
+            summary[f"{name.lower()}_rule_applied_to_dev"] = bs.decide(d.point, d.lo, d.hi, margin)
     (run_dir / "report").mkdir()
     (run_dir / "report" / "comparison.md").write_text("\n".join(lines + values) + "\n", "utf-8")
     write_summary(run_dir, summary)

@@ -161,15 +161,28 @@ def cached_docker(cfg: dict[str, Any]) -> CachedSandbox:
     return CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
 
 
+def split_signals(entries: Sequence[str]) -> tuple[list[str], list[str]]:
+    """A variant's entries as (stages 1-2, signals of stage 3). "diff" means all signals."""
+    stages = [e for e in entries if not e.startswith("diff")]
+    if "diff" in entries:
+        return stages, list(SIGNALS)
+    return stages, [e.removeprefix("diff.") for e in entries if e.startswith("diff.")]
+
+
 def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
     """`name` is a variant in the combiner run named by the config."""
     cfg = yaml.safe_load(config.read_text("utf-8"))
     run_cfg = yaml.safe_load(Path(cfg["stages"]).read_text("utf-8"))
     models = json.loads((Path(cfg["combiner_run"]) / "outputs" / "models.json").read_text("utf-8"))
     available: dict[str, Stage] = {"static": StaticStage(), "suite": suite_stage(run_cfg)}
+    stages, signals = split_signals(cfg["variants"][name])
+    used = [available[s] for s in stages]
+    if signals:
+        diff_cfg = yaml.safe_load(Path(cfg["diff"]).read_text("utf-8"))
+        used.append(diff_stage(diff_cfg, f"eval-{name}", signals))
     return StagesVerifier(
         name,
-        [available[s] for s in cfg["variants"][name]],
+        used,
         StageContext(sandbox=cached_docker(run_cfg)),
         CrossFit.model_validate(models[name]),
     )
@@ -177,7 +190,17 @@ def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml"
 
 REGISTRY: dict[str, Callable[[], Verifier]] = {
     "b0": B0,
-    "stages12": partial(stages_verifier, "stages12"),
-    "stage1": partial(stages_verifier, "stage1"),
-    "stage2": partial(stages_verifier, "stage2"),
+    **{
+        name: partial(stages_verifier, name)
+        for name in (
+            "stages12",
+            "stage1",
+            "stage2",
+            "stages123",
+            "stages12_change",
+            "stages12_consensus",
+            "stages12_issue",
+            "stage3",
+        )
+    },
 }
