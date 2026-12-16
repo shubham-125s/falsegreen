@@ -282,3 +282,7 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - One call in `2c4be5` ended with a closed connection. It may have been billed and is not in the ledger.
 - Open: an injection check on the issue-probe writer (needs paid calls), and tests for an unstable probe in the stage and for the masking of times and paths.
 - The gaps it found in the rules for the new data are closed in the pre-registration log.
+
+## D-041 M5 clean-up
+- The OpenRouter adapter (D-029) is removed: no config uses it and the account has no credit. `assay/llm/routing.py` keeps the choice between Anthropic and Bedrock. The ledger keeps its old smoke calls.
+- Scoring a verifier never pays for a model call: without the saved replies of `.cache/llm` (gitignored) it stops with a budget error. M8's "fresh clone reproduces the dev table" therefore needs those replies, or the committed stage runs, as its source.

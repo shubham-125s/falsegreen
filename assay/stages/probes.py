@@ -3,8 +3,8 @@
 Issue text and patches are untrusted (hard rule 5). They appear only inside blocks whose tag
 carries a hash of the block's own content, so no text can close its own block. The model has no
 tools, its reply must fit a schema that has no field for an opinion about the patch, and the code
-it writes runs only in the sandbox. So the worst an injected instruction can do is produce
-useless probes.
+it writes runs only in the sandbox. So an injected instruction cannot set a verdict. It can
+still shift `issue_expects_change` and so distort signal A (2 of 17 attacks, D-034).
 """
 
 from __future__ import annotations

@@ -9,16 +9,18 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict
 
+from assay.eval import write_probes
 from assay.eval.injection import ATTACKS, check_reply, run_attacks
-from assay.eval.verifiers import capped_gateway
+from assay.eval.verifiers import StagesVerifier, capped_gateway, stages_verifier
 from assay.eval.write_probes import write_all
 from assay.llm.bedrock import BedrockProvider
 from assay.llm.fake import FakeLLM
-from assay.llm.gateway import LLMError, Message
-from assay.llm.openrouter import route
+from assay.llm.gateway import Gateway, LLMError, Message
+from assay.llm.routing import route
+from assay.stages.diff import DiffStage
 from assay.stages.probes import ChangeProbe, ProbeWriter
 from tests.test_probes import change_reply, issue_reply
-from tests.test_stage_run import load
+from tests.test_stage_run import load, row
 
 
 class Answer(BaseModel):
@@ -74,7 +76,7 @@ def test_a_cut_reply_is_not_an_end_turn_and_errors_are_llm_errors() -> None:
 def test_routes() -> None:
     assert route("global.moonshotai.kimi-k3.1") == "converse"
     assert route("anthropic.claude-sonnet-5-5") == "bedrock"
-    assert route("z-ai/glm-5.4") == "openrouter" and route("claude-opus-5-5") == "anthropic"
+    assert route("claude-opus-5-5") == "anthropic"
 
 
 def test_a_config_can_lower_the_run_limit_but_never_raise_it() -> None:
@@ -146,3 +148,25 @@ def test_prompt_tokens_served_from_the_vendors_cache_are_still_counted() -> None
 
     kw: dict[str, Any] = {"messages": MSGS, "max_tokens": 1, "effort": None, "schema": None}
     assert BedrockProvider(Cached()).send(model="m", **kw).input_tokens == 11 + 1500 + 200
+
+
+def test_a_run_with_failed_calls_ends_with_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text("{labels: l, dataset: d, experiments: e, seed: 1}", "utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(write_probes, "labelled_rows", lambda p: [row("i-1", "r", "a")])
+    monkeypatch.setattr(write_probes, "dev_pair_loader", lambda *a: load)
+    monkeypatch.setattr(write_probes, "run_cost", lambda run_id: {"total": 0.0})
+    monkeypatch.setattr(write_probes, "probe_writer", lambda *a: ProbeWriter(FakeLLM([]), "m"))
+    with pytest.raises(SystemExit, match="2 calls failed"):
+        write_probes.main(cfg)
+
+
+def test_scoring_never_pays_for_a_model_call() -> None:
+    verifier = stages_verifier("stages123")
+    assert isinstance(verifier, StagesVerifier)
+    diff = verifier.stages[-1]
+    assert isinstance(diff, DiffStage) and isinstance(diff.writer.llm, Gateway)
+    assert diff.writer.llm.budget.per_run_usd == 0

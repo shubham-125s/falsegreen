@@ -84,7 +84,7 @@ def _load_run(stage_run: Path) -> dict[tuple[str, str], dict[str, float]]:
 
 def main(config_path: Path = Path("config/combiner.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
-    features = load_features(*map(Path, cfg.get("stage_runs") or [cfg["stage_run"]]))
+    features = load_features(*map(Path, cfg["stage_runs"]))
     labels = labelled_rows(Path(cfg["labels"]))
     rows = [features[r.instance_id, r.submitter] for r in labels]
     y, groups = [r.label for r in labels], [r.instance_id for r in labels]

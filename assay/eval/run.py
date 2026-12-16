@@ -120,12 +120,13 @@ def dev_pair_loader(dataset: Path, experiments: Path) -> PairLoader:
     def offline(url: str) -> bytes:
         raise RuntimeError(f"not in data/raw/experiments: {url} (run the M2 labelling first)")
 
+    logs = lb.s3_entries(experiments, offline)
     patches: dict[tuple[str, str], Candidate] = {}
 
     def load(instance_id: str, repo: str, submitter: str) -> Pair:
         key = (instance_id, submitter)
         if key not in patches:
-            got = lb.candidates(experiments, instance_id, [submitter], offline)
+            got = lb.candidates(experiments, instance_id, [submitter], offline, logs)
             if len(got) != 1:
                 raise RuntimeError(f"no cached patch for {instance_id} by {submitter}")
             patches[key] = got[0]

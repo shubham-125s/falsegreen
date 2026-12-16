@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from assay.data.models import Candidate, Instance
 from assay.eval.peers import PeerPool
 from assay.llm.gateway import Gateway, LedgerEntry
-from assay.llm.openrouter import RoutingProvider
+from assay.llm.routing import RoutingProvider
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox
 from assay.stages.base import Stage, StageContext
@@ -179,6 +179,7 @@ def stages_verifier(name: str, config: Path = Path("config/verifier_stages.yaml"
     used = [available[s] for s in stages]
     if signals:
         diff_cfg = yaml.safe_load(Path(cfg["diff"]).read_text("utf-8"))
+        diff_cfg["diff"]["max_usd"] = 0  # scoring replays saved replies and never pays for new ones
         used.append(diff_stage(diff_cfg, f"eval-{name}", signals))
     return StagesVerifier(
         name,

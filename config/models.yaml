@@ -26,12 +26,3 @@ anthropic.claude-sonnet-5-5:
 global.moonshotai.kimi-k3.1:
   input_per_mtok: 3.30
   output_per_mtok: 16.50
-
-# Through OpenRouter, pinned to the vendor's own endpoint (assay/llm/openrouter.py).
-# Source: https://openrouter.ai/api/v1/models, read 2026-12-16.
-anthropic/claude-sonnet-5.5:
-  input_per_mtok: 2.00
-  output_per_mtok: 10.00
-z-ai/glm-5.4:
-  input_per_mtok: 1.40
-  output_per_mtok: 4.40

@@ -2,7 +2,8 @@
 
 Each probe runs twice in its own process, with two hash seeds, so that a result that depends on
 set order is recognised and dropped. The result travels as JSON in base64 on one line, so
-nothing a probe or a patch prints can be mistaken for it.
+nothing a probe or a patch prints can be mistaken for it. A hostile patch can still fake a result:
+its code runs in the same process and can overwrite the result file.
 """
 
 from __future__ import annotations
