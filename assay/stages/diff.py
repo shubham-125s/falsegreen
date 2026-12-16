@@ -3,9 +3,10 @@
 - change (A): does the patch change behaviour that the issue does not mention?
 - consensus (B): does the patch behave differently from most other patches for the issue?
   The majority can be wrong; this is a hypothesis to measure, not a fact.
-- issue (C): do checks written from the issue alone pass?
+- issue (C): do checks written from the issue alone pass? A check counts only if at least one
+  known patch passes it: the model often writes wrong checks, and those fail on every patch.
 
-Definitions are in docs/PREREGISTRATION.md, deviations log, 2026-12-16.
+Definitions are in docs/PREREGISTRATION.md, deviations log, 2026-12-16 (two entries).
 """
 
 from __future__ import annotations
@@ -69,7 +70,8 @@ class DiffStage:
             seconds += seen.seconds
             return seen
 
-        voters = self.peers(instance, candidate) if "consensus" in self.signals else []
+        need_peers = {"issue", "consensus"} & set(self.signals)
+        voters = self.peers(instance, candidate) if need_peers else []
         rows: list[tuple[IssueProbe, Result | None, Result | None, list[Result]]] = []
         dropped: Counter[str] = Counter()
         applied = True
@@ -80,7 +82,8 @@ class DiffStage:
             if not mine.applied:
                 applied = False
                 break
-            others = [look(v.patch, batch) for v in voters]
+            shared = "consensus" in self.signals or not isinstance(batch[0], ChangeProbe)
+            others = [look(v.patch, batch) for v in voters] if shared else []
             for i, probe in enumerate(batch):
                 b, m = base.results[i], mine.results[i]
                 if b and m and b[0] == m[0] and b[0] in _BROKEN:
@@ -126,8 +129,14 @@ class DiffStage:
             features["consensus_no_probe"] = float(not differs)
         if "issue" in self.signals:
             failed, unresolved = [], []
-            for probe, b, m, _ in rows:
+            for probe, b, m, others_saw in rows:
                 if isinstance(probe, ChangeProbe) or b is None or m is None:
+                    continue
+                if len(others_saw) < MIN_VOTES:
+                    dropped[f"issue check with fewer than {MIN_VOTES} other results"] += 1
+                    continue
+                if all(r[0] != "ok" for r in (m, *others_saw)):
+                    dropped["issue check that no known patch passes"] += 1
                     continue
                 failed.append(float(m[0] != "ok"))
                 if b[0] != "ok":

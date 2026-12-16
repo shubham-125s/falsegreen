@@ -186,11 +186,36 @@ def test_signal_a_unexplained_and_missing_changes() -> None:
     assert f["change_no_probe"] == 0.0
 
 
+PEERS = ["p1", "p2", "p3"]
+
+
 def test_signal_c_failures_and_failures_among_reproducing_probes() -> None:
     me = row(FAIL, OK, out("1"), out("new"))
-    f = run(ProbeBox({"base": BASE, "me": me})).features
+    f = run(ProbeBox({"base": BASE, "me": me, "p1": GOOD, "p2": GOOD, "p3": GOOD}), PEERS).features
     assert f["issue_failed"] == 0.5  # 1 of 2
     assert f["issue_unresolved"] == 1.0  # the only probe that fails on base still fails
+
+
+def test_an_issue_check_that_no_known_patch_passes_says_nothing_about_the_candidate() -> None:
+    all_fail = row(FAIL, OK, out("1"), out("new"))
+    table = {"base": BASE, "me": all_fail, "p1": all_fail, "p2": all_fail, "p3": all_fail}
+    res = run(ProbeBox(table), PEERS)
+    assert res.features["issue_failed"] == 0.0 and res.features["issue_unresolved"] == 0.0
+    assert res.features["issue_no_probe"] == 0.0  # the second check still counts
+    assert "dropped probes: 1 issue check that no known patch passes" in res.evidence
+
+
+def test_one_other_patch_that_passes_makes_the_check_count() -> None:
+    all_fail = row(FAIL, OK, out("1"), out("new"))
+    table = {"base": BASE, "me": all_fail, "p1": all_fail, "p2": all_fail, "p3": GOOD}
+    assert run(ProbeBox(table), PEERS).features["issue_failed"] == 0.5
+
+
+def test_an_issue_check_needs_three_other_patches() -> None:
+    table = {"base": BASE, "me": GOOD, "p1": GOOD, "p2": GOOD}
+    res = run(ProbeBox(table), PEERS[:2])
+    assert res.features["issue_no_probe"] == 1.0
+    assert "dropped probes: 2 issue check with fewer than 3 other results" in res.evidence
 
 
 def test_signal_b_needs_three_votes_and_a_majority() -> None:
@@ -239,10 +264,17 @@ def test_each_signal_runs_only_what_it_needs() -> None:
     box = ProbeBox(table)
     f = run(box, peers, ("issue",)).features
     assert set(f) == {"issue_failed", "issue_unresolved", "issue_no_probe"}
-    assert box.runs == [("base", tuple(CODES[:2])), ("me", tuple(CODES[:2]))]
+    assert box.runs == [(who, tuple(CODES[:2])) for who in ("base", "me", *peers)]
     box = ProbeBox(table)
     assert all(k.startswith("change_") for k in run(box, peers, ("change",)).features)
     assert box.runs == [("base", tuple(CODES[2:])), ("me", tuple(CODES[2:]))]
+
+
+def test_change_probes_run_on_other_patches_only_for_the_consensus() -> None:
+    table = {"base": BASE, "me": GOOD, "p1": GOOD, "p2": GOOD, "p3": GOOD}
+    box = ProbeBox(table)
+    run(box, PEERS, ("change", "issue"))
+    assert [who for who, codes in box.runs if codes == tuple(CODES[2:])] == ["base", "me"]
 
 
 def test_a_candidate_that_does_not_apply_is_the_strongest_suspicion() -> None:
