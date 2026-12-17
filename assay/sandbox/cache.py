@@ -26,7 +26,7 @@ class CachedSandbox:
         self,
         inner: Sandbox,
         cache: Path,
-        version: str,
+        version: str | Callable[[str], str],  # of the harness; may depend on the image
         keep: Callable[[RunResult], bool] = lambda r: True,
     ) -> None:
         self.inner, self.cache, self.version, self.keep = inner, cache, version, keep
@@ -36,7 +36,8 @@ class CachedSandbox:
         self._key_locks: dict[str, threading.Lock] = {}
 
     def key(self, image: str, script: str, timeout_s: int) -> str:
-        raw = f"{self.version}\n{image}\n{timeout_s}\n{script}"
+        version = self.version if isinstance(self.version, str) else self.version(image)
+        raw = f"{version}\n{image}\n{timeout_s}\n{script}"
         return hashlib.sha256(raw.encode()).hexdigest()
 
     def run(self, image: str, script: str, timeout_s: int) -> RunResult:

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import random
 import sys
-from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +71,28 @@ READABLE = {"dev": "dev_ids.txt", "dev_2": "dev_ids_2.txt", "pilot_2": "pilot_id
 
 def dev_ids(root: Path = Path("data/splits"), part: str = "dev") -> list[str]:
     """The only split files any code outside assay/eval/final.py may read."""
-    return (root / READABLE[part]).read_text("utf-8").split()
+    ids = (root / READABLE[part]).read_text("utf-8").split()
+    return cut(ids, load_cut(root), "dev") if part == "dev_2" else ids
+
+
+def load_cut(root: Path = Path("data/splits")) -> dict[str, dict[str, int]]:
+    """How many instances per repository and part are used (pre-registration, 2026-12-17)."""
+    keep: dict[str, dict[str, int]] = yaml.safe_load((root / "cut_2.yaml").read_text("utf-8"))
+    return keep
+
+
+def cut(ids: Sequence[str], keep: Mapping[str, Mapping[str, int]], part: str) -> list[str]:
+    """The first ids of each repository, in the drawn order."""
+    used: Counter[str] = Counter()
+    out = []
+    for iid in ids:
+        repo = iid.rsplit("-", 1)[0].replace("__", "/")
+        if used[repo] < keep[repo][part]:
+            used[repo] += 1
+            out.append(iid)
+    if short := [r for r, n in keep.items() if used[r] != n[part]]:
+        raise ValueError(f"fewer ids than the cut keeps: {short}")
+    return out
 
 
 def write_extension(cfg: dict[str, Any], out: Path) -> None:

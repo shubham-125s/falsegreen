@@ -42,8 +42,8 @@ def newest_per_repo(rows: list[LabelRow]) -> list[LabelRow]:
 def main(config_path: Path = Path("config/suite_trial.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     run_dir = new_run(cfg, cfg["seed"])
-    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
-    sb = CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
+    docker = DockerSandbox.from_config(cfg)
+    sb = CachedSandbox(docker, Path(cfg["cache"]), docker.version, suite_executed)
     load = dev_pair_loader(Path(cfg["dataset"]), Path(cfg["experiments"]))
     summary = {}
     out = run_dir / "outputs" / "file_seconds.csv"

@@ -304,3 +304,12 @@ def test_a_run_without_evidence_is_an_error() -> None:
         stage.run(INST, patch("me"), StageContext(sandbox=Down()))
     with pytest.raises(StageError, match="sandbox"):
         stage.run(INST, patch("me"), StageContext())
+
+
+def test_a_voter_that_does_not_apply_is_replaced_by_the_next() -> None:
+    table = {"base": BASE, "me": GOOD, **{f"v{i}": GOOD for i in range(8)}}
+    box = ProbeBox(table, broken=["v0", "v2"])
+    f = run(box, [f"v{i}" for i in range(8)]).features
+    assert f["consensus_no_probe"] == f["issue_no_probe"] == 0.0
+    tried = {who for who, _ in box.runs} - {"base", "me"}
+    assert tried == {f"v{i}" for i in range(7)}  # 5 that apply; v7 is not needed

@@ -283,9 +283,14 @@ def probe_writer(cfg: dict[str, Any], run_id: str) -> ProbeWriter:
 def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNALS) -> DiffStage:
     d = cfg["diff"]
     writer = probe_writer(cfg, run_id)
-    pool = PeerPool(Path(cfg["experiments"]), d["peers"], cfg["seed"])
+    # Configs without `peer_draws` (M5, M6) keep their rule: no spare for a voter that fails.
+    pool = PeerPool(Path(cfg["experiments"]), d.get("peer_draws", d["peers"]), cfg["seed"])
     return DiffStage(
-        writer, lambda i, c: pool.peers(i.instance_id, c), signals, d["probe_timeout_s"]
+        writer,
+        lambda i, c: pool.peers(i.instance_id, c),
+        signals,
+        d["probe_timeout_s"],
+        d["peers"],
     )
 
 
@@ -302,8 +307,8 @@ def judge_stage(cfg: dict[str, Any], run_id: str, max_usd: float | None = None) 
 
 
 def cached_docker(cfg: dict[str, Any]) -> CachedSandbox:
-    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
-    return CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
+    docker = DockerSandbox.from_config(cfg)
+    return CachedSandbox(docker, Path(cfg["cache"]), docker.version, suite_executed)
 
 
 def split_signals(entries: Sequence[str]) -> tuple[list[str], list[str]]:

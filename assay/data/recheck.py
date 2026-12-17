@@ -25,7 +25,7 @@ def main(config_path: Path = Path("config/e_mode_recheck.yaml")) -> None:
     golds = load_gold(dataset)
     insts = {i.instance_id: i for i in load_instances(dataset)}
     run_dir = new_run(cfg, cfg["seed"])
-    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
+    docker = DockerSandbox.from_config(cfg)
     modes = {}
     with (run_dir / "outputs" / "gold_runs.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")

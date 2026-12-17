@@ -134,10 +134,6 @@ def label_instance(
     return rows
 
 
-def _gib(mem: str) -> int:
-    return int(float(mem.lower().removesuffix("g")) * 1024**3)
-
-
 def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     dataset = Path(cfg["dataset"])
@@ -154,10 +150,12 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     ids = pick(by_repo, n, cfg["seed"]) if n else sorted(i for v in by_repo.values() for i in v)
 
     run_dir = new_run(cfg, cfg["seed"])
-    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
-    sb = CachedSandbox(docker, Path(cfg.get("cache", "runs/cache")), docker.fingerprint, executed)
+    docker = DockerSandbox.from_config(cfg)
+    sb = CachedSandbox(docker, Path(cfg.get("cache", "runs/cache")), docker.version, executed)
     ncpu, mem = docker.capacity()
-    workers = cfg.get("workers") or workers_for(ncpu, mem, _gib(cfg["memory"]), float(cfg["cpus"]))
+    workers = cfg.get("workers") or workers_for(
+        ncpu, mem, docker.max_memory_bytes, float(cfg["cpus"])
+    )
     distinct: dict[str, int] = {}
     disk: dict[str, int] = {}
 

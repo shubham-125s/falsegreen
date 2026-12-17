@@ -106,11 +106,10 @@ def main(config_path: Path = Path("config/stages_dev.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     rows = select_rows(labelled_rows(Path(cfg["labels"])), cfg.get("instances"))
     run_dir = new_run(cfg, cfg["seed"])
-    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
-    sb = CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
+    docker = DockerSandbox.from_config(cfg)
+    sb = CachedSandbox(docker, Path(cfg["cache"]), docker.version, suite_executed)
     ncpu, mem = docker.capacity()
-    gib = int(float(cfg["memory"].removesuffix("g")) * 1024**3)
-    workers = workers_for(ncpu, mem, gib, float(cfg["cpus"]))
+    workers = workers_for(ncpu, mem, docker.max_memory_bytes, float(cfg["cpus"]))
     build: dict[str, Callable[[], Stage]] = {
         "static": StaticStage,
         "suite": lambda: suite_stage(cfg),

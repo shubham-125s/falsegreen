@@ -89,3 +89,15 @@ def test_fingerprint_changes_with_any_run_setting() -> None:
     a = _sandbox(FakeDocker(), memory="2g").fingerprint
     assert a == _sandbox(FakeDocker(), memory="2g").fingerprint
     assert a != _sandbox(FakeDocker(), memory="3g").fingerprint
+
+
+def test_one_repository_can_have_more_memory() -> None:
+    fake = FakeDocker()
+    cfg = {"docker": "docker", "cpus": "2", "memory": "2g", "memory_by_repo": {"o/big": "4g"}}
+    box = DockerSandbox.from_config(cfg, fake.run, fake.popen)
+    big, other = (f"swebench/sweb.eval.x86_64.o_1776_{r}-1:latest" for r in ("big", "bigger"))
+    plain = _sandbox(FakeDocker(), memory="2g")
+    assert box.version(other) == plain.version(other) == plain.fingerprint  # old cache stays valid
+    assert "--memory=4g" in box.version(big) and "--memory=2g" not in box.version(big)
+    assert box.max_memory_bytes == 4 * 1024**3
+    assert "--memory=4g" in box.flags_for(big)

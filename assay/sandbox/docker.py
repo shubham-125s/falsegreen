@@ -12,7 +12,7 @@ import hashlib
 import secrets
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 
 from pydantic import BaseModel
@@ -64,9 +64,34 @@ class DockerSandbox:
         memory: str = "3g",
         cpus: str = "2",
         pids: int = 1024,
+        memory_by_repo: Mapping[str, str] | None = None,
     ) -> None:
         self.proc, self.popen, self.docker = proc, popen, docker
-        self.flags = [
+        self.memory = memory
+        # SWE-bench images are named after the instance: `.matplotlib_1776_matplotlib-24570:`
+        self.memory_by_image = {
+            f".{repo.replace('/', '_1776_').lower()}-": m
+            for repo, m in (memory_by_repo or {}).items()
+        }
+        self.flags = self._flags(memory, cpus, pids)
+        self._special = {k: self._flags(m, cpus, pids) for k, m in self.memory_by_image.items()}
+
+    @classmethod
+    def from_config(
+        cls, cfg: Mapping[str, Any], proc: Proc = subprocess.run, popen: Popen = subprocess.Popen
+    ) -> DockerSandbox:
+        return cls(
+            proc,
+            popen,
+            docker=cfg["docker"],
+            memory=cfg["memory"],
+            cpus=cfg["cpus"],
+            memory_by_repo=cfg.get("memory_by_repo"),
+        )
+
+    @staticmethod
+    def _flags(memory: str, cpus: str, pids: int) -> list[str]:
+        return [
             "--network",
             "none",
             f"--memory={memory}",
@@ -76,10 +101,23 @@ class DockerSandbox:
             "--security-opt=no-new-privileges",
         ]
 
+    def flags_for(self, image: str) -> list[str]:
+        return next((f for key, f in self._special.items() if key in image), self.flags)
+
+    @property
+    def max_memory_bytes(self) -> int:
+        """The largest limit any container can get: what the number of workers is based on."""
+        limits = (self.memory, *self.memory_by_image.values())
+        return max(int(float(m.lower().removesuffix("g")) * 1024**3) for m in limits)
+
+    def version(self, image: str) -> str:
+        """Everything about a run that is not in (image, script, timeout): part of the cache key."""
+        return f"{HARNESS_VERSION} " + " ".join(self.flags_for(image))
+
     @property
     def fingerprint(self) -> str:
-        """Everything about a run that is not in (image, script, timeout): part of the cache key."""
-        return f"{HARNESS_VERSION} " + " ".join(self.flags)
+        """`version` of an image without a limit of its own; goes into the run summaries."""
+        return self.version("")
 
     def capacity(self) -> tuple[int, int]:
         """(CPUs, memory bytes) of the Docker engine."""
@@ -111,7 +149,7 @@ class DockerSandbox:
             "-i",
             "--name",
             name,
-            *self.flags,
+            *self.flags_for(image),
             image,
             "bash",
             "-s",

@@ -4,9 +4,10 @@ import random
 from pathlib import Path
 
 import pytest
+import yaml
 
 from assay.data.models import Instance
-from assay.data.split import dev_ids, extend, select, split_ids
+from assay.data.split import cut, dev_ids, extend, load_cut, select, split_ids
 
 
 def _inst(iid: str, repo: str) -> Instance:
@@ -35,8 +36,11 @@ def test_dev_ids_reads_only_the_dev_file(tmp_path: Path) -> None:
 
 
 def test_only_dev_parts_can_be_read(tmp_path: Path) -> None:
-    (tmp_path / "dev_ids_2.txt").write_text("b-9\na-1\n", "utf-8")
-    assert dev_ids(tmp_path, "dev_2") == ["b-9", "a-1"]  # in the drawn order
+    (tmp_path / "dev_ids_2.txt").write_text("o__b-9\no__b-1\no__b-4\n", "utf-8")
+    with pytest.raises(FileNotFoundError):  # never the uncut list by accident
+        dev_ids(tmp_path, "dev_2")
+    (tmp_path / "cut_2.yaml").write_text("o/b: {dev: 2, test: 0}\n", "utf-8")
+    assert dev_ids(tmp_path, "dev_2") == ["o__b-9", "o__b-1"]  # in the drawn order
     with pytest.raises(KeyError):
         dev_ids(tmp_path, "test_2")
 
@@ -64,3 +68,21 @@ def test_extension_ignores_the_order_of_its_input() -> None:
 def test_extension_needs_enough_eligible_instances() -> None:
     with pytest.raises(ValueError, match="o/b"):
         extend({**ELIGIBLE, "o/b": ["b-1"]}, PLAN, 7, 2)
+
+
+def test_the_cut_keeps_the_first_ids_of_each_repository() -> None:
+    ids = ["o__a-9", "o__a-1", "o__a-5", "o__b-3", "o__b-2"]
+    keep = {"o/a": {"dev": 2}, "o/b": {"dev": 1}}
+    assert cut(ids, keep, "dev") == ["o__a-9", "o__a-1", "o__b-3"]
+    with pytest.raises(ValueError, match="o/b"):  # a longer list than was drawn
+        cut(ids, {"o/a": {"dev": 2}, "o/b": {"dev": 3}}, "dev")
+    with pytest.raises(KeyError):  # a repository the cut does not name
+        cut(ids, {"o/a": {"dev": 2}}, "dev")
+
+
+def test_the_committed_cut_is_60_percent_rounded_down() -> None:
+    plan = yaml.safe_load(Path("config/split_2.yaml").read_text("utf-8"))["plan"]
+    want = {r: {part: n * 60 // 100 for part, n in row.items()} for r, row in plan.items()}
+    assert load_cut() == want
+    assert sum(r["dev"] for r in want.values()) == 28 == len(dev_ids(part="dev_2"))
+    assert sum(r["test"] for r in want.values()) == 58

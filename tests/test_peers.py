@@ -71,3 +71,9 @@ def test_the_entry_list_is_read_once_per_draw(
     monkeypatch.setattr(lb, "s3_entries", counted)
     PeerPool(tmp_path, 5, 1, web(MANY)).peers("a-1", cand("mine"))
     assert len(reads) == 1
+
+
+def test_more_draws_only_add_patches_at_the_end(tmp_path: Path) -> None:
+    few = PeerPool(tmp_path, 5, 1, web(MANY)).peers("a-1", cand("mine"))
+    more = PeerPool(tmp_path, 9, 1, web(MANY)).peers("a-1", cand("mine"))
+    assert len(more) == 9 and more[:5] == few

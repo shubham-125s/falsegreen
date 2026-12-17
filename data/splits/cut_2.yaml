@@ -1,0 +1,8 @@
+# 60% of the numbers in config/split_2.yaml, rounded down (docs/PREREGISTRATION.md, 2026-12-17).
+# Each repository keeps its first ids in the files of this folder. Decided once; never extended.
+django/django: {dev: 14, test: 21}
+sphinx-doc/sphinx: {dev: 6, test: 9}
+matplotlib/matplotlib: {dev: 4, test: 7}
+scikit-learn/scikit-learn: {dev: 4, test: 7}
+astropy/astropy: {dev: 0, test: 7}
+pydata/xarray: {dev: 0, test: 7}
