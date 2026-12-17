@@ -346,3 +346,19 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - `memory_by_repo` in a config gives one repository its own limit. It is part of the cache key, so only matplotlib results at 2 GB become unusable. The number of workers is based on the largest limit.
 - `peer_draws` in a config switches on the replacement of voters. Configs without it keep the M5 rule. Replay from the cache after the change: all 149 old dev pairs and all 24 pilot pairs give the same stage 3 features as their committed runs.
 - New, not run: `config/labels_dev2.yaml`, `stages_dev2.yaml`, `diff_dev2.yaml`. **Not tested in a container:** whether 4 GB is enough for matplotlib-24570, and how often 15 draws give 5 voters.
+
+## D-049 New dev labels: few wrong patches, and what that does to M7
+- Runs: labels `runs/20261217T132235Z-03e719`, stages 1-2 `runs/20261217T150514Z-4da1e5`. 84 patches of 28 instances: 74 labelled (1 wrong, django-11119), 7 `apply_failed`, 3 `gold_broken` (sphinx-8269). No official disagreement. All 74 pairs have a result from stages 1-2.
+- matplotlib at 4 GB: matplotlib-24570, lost in the pilot at 2 GB, is labelled on the extended test set.
+- **Wrong patches: 1 of 74 (1.4%) against 8 of 149 (5.4%) on old dev.** With one wrong patch the new rate is very uncertain.
+- **Simulation** `runs/20261217T180507Z-ce44a7` (`config/power_2.yaml`), chance of "supported", 400 made-up test sets each. Last two columns: if new test instances have the rate of new dev (3.3% over the whole test set).
+
+  | assumed truth (ROC-AUC) | old test set only, 5.4% wrong | +58, 5.4% wrong | +58, 3.3% wrong | +100, 3.3% wrong |
+  |---|---|---|---|---|
+  | H1: 0.8 | 76% | 83% | 68% | 69% |
+  | H1: 0.9 | 94% | 99% | 94% | 97% |
+  | H2: 0.7 to 0.9 | 45% | 65% | 52% | 63% |
+  | H2: 0.7 to 0.8 | 12% | 15% | 15% | 14% |
+
+- Reading: at the low rate the 58 new test instances hardly make a clear answer more likely. A fixed margin in PR-AUC is also harder to reach when fewer patches are wrong. What they still add is six more repositories. H3 was not simulated.
+- The sample stays as registered: no cut or extension after a new label has been seen.
