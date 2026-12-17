@@ -177,3 +177,20 @@ Changes to how labels are built, made during the M1 pilot, before any verifier e
   - **New test files:** when the test patch adds a file, the official `git checkout` of the test files fails as a whole, and the candidate's edits to tests stay. Files that exist at the base commit are now reset and the added ones removed first, as the definition of the candidate run says. No old dev instance has such a test patch.
   - **Truncated test names:** the dataset cut 676 required test names at a space (SWE-bench issue 290). The pinned harness (`grading.py`, 5.0.2) lets such a name stand for every test it begins, if those agree. Our copy of its rule lacked this, so a sound astropy instance counted as `gold_broken`. It now follows the harness. Names that match exactly are treated as before.
   - **scikit-learn threads:** its OpenMP code starts one thread per CPU of the host although the container may use 2, and the official test file of scikit-learn-14710 then did not finish in 900 s. With `OMP_NUM_THREADS=2` it takes 22 s and gold is resolved. The variable is set for scikit-learn only; on xarray it did not help.
+- 2026-12-17: decisions after the tooling pilot (D-047), approved by the human before any new instance beyond the pilot was labelled. The pilot's results were known. It had no wrong patch, so nothing here can be tuned to detection.
+  - **Cut to 60%.** The full plan needs about $48 of model calls (about $35 for the 150 new instances, $12 to $13 for the old test instances) and $36.19 is left in the budget. The human approved 60%. Every number in the table is multiplied by 0.6 and rounded down, and each repository keeps its first ids:
+
+    | repository | dev | test | total |
+    |---|---|---|---|
+    | django/django | 14 | 21 | 35 |
+    | sphinx-doc/sphinx | 6 | 9 | 15 |
+    | matplotlib/matplotlib | 4 | 7 | 11 |
+    | scikit-learn/scikit-learn | 4 | 7 | 11 |
+    | astropy/astropy | 0 | 7 | 7 |
+    | pydata/xarray | 0 | 7 | 7 |
+    | total | 28 | 58 | 86 |
+
+    The test set of M7 is the old test list plus these 58. The split files stay as written; the numbers are in `cut_2.yaml` next to them. The cut does not favour any system, but it widens the intervals and makes "inconclusive" more likely. The simulation of D-038 was not repeated for this size. There is no later extension.
+  - **matplotlib gets 4 GB per container** instead of 2 GB, in every stage and for the labels, because the test files of matplotlib-24570 were killed at 2 GB. All other repositories keep 2 GB. Time limits do not change. If gold still fails or times out, the rules for `gold_broken` and `e_mode` apply as before.
+  - **Voters of stage 3 that do not apply are replaced.** Voters are taken in the drawn order, as before without looking at any official result. One whose patch does not apply is skipped, until 5 have applied or 15 distinct patches were tried. Everything else about signals B and C stays, also the minimum of 3 votes. Before, such a voter used up one of the 5 places.
+  - **Same rule for all data:** the refit and the M7 run use it on old and new instances alike. On old dev it concerns 6 of 149 pairs, each with 1 of 5 voters missing; no pair had lost its signal. The M5 and M6 figures stay as reported, with the old rule.
