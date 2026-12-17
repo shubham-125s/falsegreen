@@ -1,0 +1,19 @@
+{
+  "cache_hits": 77,
+  "cache_misses": 5,
+  "counts": {
+    "ok": 24
+  },
+  "executed_seconds": 1565.7,
+  "harness": "assay-sandbox-2 --network none --memory=2g --cpus=2 --pids-limit=1024 --cap-drop=ALL --security-opt=no-new-privileges",
+  "instances": {
+    "astropy/astropy": 2,
+    "django/django": 2,
+    "matplotlib/matplotlib": 1,
+    "pydata/xarray": 2,
+    "scikit-learn/scikit-learn": 1,
+    "sphinx-doc/sphinx": 1
+  },
+  "pairs": 24,
+  "workers": 8
+}
