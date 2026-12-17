@@ -1,0 +1,12 @@
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+evidence_from: config/stages_dev2.yaml
+experiments: data/raw/experiments
+judge:
+  effort: low
+  max_chars: 20000
+  max_tokens: 4000
+  max_usd: 1.5
+  model: global.moonshotai.kimi-k3.1
+labels: data/labels/dev_2.csv
+prompt_version: judge-1
+seed: 20261206
