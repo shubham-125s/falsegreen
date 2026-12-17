@@ -241,3 +241,16 @@ def test_test_files_are_reset_when_the_test_patch_adds_one(tmp_path: Path) -> No
         run_bash(built.split(f": '{START}'")[0], tmp_path)
         assert (tmp_path / files[0]).read_text("utf-8") == "base"
         assert not (tmp_path / files[1]).exists()
+
+
+def test_only_scikit_learn_gets_a_thread_limit() -> None:
+    files = ("a/test_x.py",)
+    for repo in NEW[1:]:  # django needs its own test command
+        for extended in (True, False):
+            script = lab.build_script(
+                eval_script("pytest -rA a/test_x.py", *files),
+                patch_of(*files), "BASE", extended=extended, repo=repo,
+            )  # fmt: skip
+            limited = "export OMP_NUM_THREADS=2\n"
+            assert script.startswith(limited) is (repo == "scikit-learn/scikit-learn")
+            assert (limited in setup_script(repo)) is (repo == "scikit-learn/scikit-learn")

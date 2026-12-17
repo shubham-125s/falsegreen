@@ -18,6 +18,7 @@ from assay.sandbox.testlog import (
     PIP_OFFLINE,
     START,
     by_module,
+    environment,
     files_pattern,
     parse_log,
 )
@@ -53,7 +54,7 @@ def build_script(
     ]
     added = re.findall(r"^diff --git a/\S+ b/(\S+)\nnew file mode", test_patch, flags=re.M)
     if not extended and not added:
-        return "\n".join(lines) + "\n"
+        return environment(repo) + "\n".join(lines) + "\n"
     checkout = f"git checkout {base} {joined}"
     if checkout not in lines:
         raise ValueError(f"eval script has no line {checkout!r}")
@@ -90,7 +91,7 @@ def build_script(
         out.append(ln)
     if extended and not replaced:  # the official files would run and pass for the extended set
         raise ValueError("the test command does not end with the official files")
-    return "\n".join(out) + "\n"
+    return environment(repo) + "\n".join(out) + "\n"
 
 
 def _official_status(test: str, status: Status) -> str | None:

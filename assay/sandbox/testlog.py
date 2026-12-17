@@ -22,6 +22,12 @@ def files_pattern(repo: str) -> str:
     return TEST_FILE.replace(")\\.py", "|tests)\\.py") if repo == "django/django" else TEST_FILE
 
 
+def environment(repo: str) -> str:
+    """scikit-learn's OpenMP code starts one thread per CPU of the host, not of the container, and
+    then crawls: 22 s became more than 900 s."""
+    return "export OMP_NUM_THREADS=2\n" if repo == "scikit-learn/scikit-learn" else ""
+
+
 def by_module(command: str) -> str:
     """django's runner takes module names: a shell command that takes a file path instead."""
     return f"""bash -c 'l=${{1#tests/}}; l=${{l%.py}}; exec {command} "${{l//\\//.}}"' _"""

@@ -24,6 +24,7 @@ from assay.sandbox.testlog import (
     START,
     apply_failed,
     by_module,
+    environment,
     files_pattern,
     parse_log,
 )
@@ -66,7 +67,7 @@ SETUP = (  # part of the cache key: any edit discards every cached stage 2 run
 
 def setup_script(repo: str) -> str:
     if repo == "scikit-learn/scikit-learn":  # as the public harness installs it
-        return SETUP.replace("-e .", "--no-use-pep517 -e .")
+        return environment(repo) + SETUP.replace("-e .", "--no-use-pep517 -e .")
     return SETUP
 
 
