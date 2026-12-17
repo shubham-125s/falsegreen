@@ -1,4 +1,4 @@
-# The 28 new dev instances (docs/PREREGISTRATION.md, 2026-12-17). Not run yet.
+# The 28 new dev instances (docs/PREREGISTRATION.md, 2026-12-17).
 labels: data/labels/dev_2.csv   # read for the list of pairs only; labels are not used
 dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
 experiments: data/raw/experiments

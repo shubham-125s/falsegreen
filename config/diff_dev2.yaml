@@ -1,4 +1,4 @@
-# The 28 new dev instances (docs/PREREGISTRATION.md, 2026-12-17). Not run yet.
+# The 28 new dev instances (docs/PREREGISTRATION.md, 2026-12-17).
 stages: [diff]
 diff:                # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16
   model: global.moonshotai.kimi-k3.1   # on Amazon Bedrock (D-033)
