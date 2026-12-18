@@ -140,22 +140,44 @@ def instance_ids(by_repo: dict[str, list[str]], cfg: dict[str, Any]) -> list[str
     every = sorted(i for v in by_repo.values() for i in v)
     if named := cfg.get("instances"):
         if unknown := set(named) - set(every):
-            raise ValueError(f"not dev instances with a plausible candidate: {sorted(unknown)}")
+            raise ValueError(
+                f"not eligible instances with a plausible candidate: {sorted(unknown)}"
+            )
         return sorted(named)
     n = cfg.get("n_instances")  # None: every dev instance with a plausible candidate
     return pick(by_repo, n, cfg["seed"]) if n else every
 
 
+def status_counts(rows: Sequence[Row], blind: bool) -> dict[str, int]:
+    """Pairs per status; per label too, unless blind (held-out instances before the M7 run may
+    show only counts per status: pre-registration, 2026-12-16)."""
+    counts = Counter(
+        r.status if blind or r.status != "labelled" else f"{r.status}:{r.label}" for r in rows
+    )
+    return dict(sorted(counts.items()))
+
+
+def label_only_extras(rows: Sequence[Row], blind: bool) -> dict[str, int]:
+    """Summary figures that tell how many patches are wrong: never in a blind summary."""
+    return {} if blind else {"official_disagreements": sum(r.official_agree is False for r in rows)}
+
+
 def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
+    if cfg.get("output") == "held_out":  # D-056: only the blind held-out job writes that table
+        raise ValueError("the held-out table is written by the blind held-out job only (D-056)")
+    label(cfg, dev_ids(part=cfg.get("part", "dev")), blind=False)  # see READABLE in split.py
+
+
+def label(cfg: dict[str, Any], eligible: Sequence[str], blind: bool) -> Path:
+    """Labels the instances of `eligible` that have a plausible candidate; returns the run."""
     dataset = Path(cfg["dataset"])
     insts = {i.instance_id: i for i in load_instances(dataset)}
     golds = load_gold(dataset)
     cache = Path("data/raw/experiments")
-    dev = dev_ids(part=cfg.get("part", "dev"))  # see READABLE in assay/data/split.py
-    pool = lb.plausible(cache, dev)
+    pool = lb.plausible(cache, eligible)
     by_repo: dict[str, list[str]] = defaultdict(list)
-    for iid in dev:
+    for iid in eligible:
         if pool[iid]:
             by_repo[insts[iid].repo].append(iid)
     ids = instance_ids(by_repo, cfg)
@@ -215,18 +237,17 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
             w.writerow({**r.model_dump(), "broken": ";".join(r.broken)})
     Path("data/labels").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(out, f"data/labels/{name}.csv")
-    counts = Counter(f"{r.status}:{r.label}" if r.status == "labelled" else r.status for r in rows)
     secs = sb.run_seconds
     sizes = [v for v in disk.values() if v]
     summary = {
         "instances": ids,
         "s3_entries": len(lb.s3_entries(cache)),
-        "dev_with_plausible": sum(bool(v) for v in pool.values()),
+        "with_plausible": sum(bool(v) for v in pool.values()),
+        "without_plausible": sorted(i for i in eligible if not pool[i]),  # counted, not labelled
         "plausible": {i: len(pool[i]) for i in ids},
         "distinct": distinct,
         "rows": len(rows),
-        "counts": dict(sorted(counts.items())),
-        "official_disagreements": sum(r.official_agree is False for r in rows),
+        "counts": status_counts(rows, blind),
         "workers": workers,
         "engine": {"cpus": ncpu, "memory_bytes": mem},
         "harness": docker.fingerprint,
@@ -243,8 +264,10 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
             "max": max(sizes, default=None),
         },
     }
+    summary |= label_only_extras(rows, blind)
     write_summary(run_dir, summary)
     print(run_dir, json.dumps(summary, indent=1))
+    return run_dir
 
 
 if __name__ == "__main__":

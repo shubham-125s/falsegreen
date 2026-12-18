@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from assay.data import pilot
@@ -140,3 +142,36 @@ def test_named_instances_are_labelled_alone_and_must_be_dev_with_a_candidate() -
     assert pilot.instance_ids(by_repo, {"seed": 1}) == ["a-1", "a-2", "b-1"]  # all of them
     with pytest.raises(ValueError, match="x-9"):
         pilot.instance_ids(by_repo, {"instances": ["x-9"], "seed": 1})
+
+
+def test_a_blind_summary_counts_statuses_and_hides_every_label() -> None:
+    def row(status: str, label: int | None) -> pilot.Row:
+        return pilot.Row(
+            instance_id="i", repo="r", submitter="s", group_size=1, e_mode="extended",
+            status=status, label=label, broken=[], official_agree=False, seconds=1.0,
+        )  # fmt: skip
+
+    rows = [row("labelled", 0), row("labelled", 1), row("gold_broken", None)]
+    assert pilot.status_counts(rows, blind=False) == {
+        "gold_broken": 1, "labelled:0": 1, "labelled:1": 1,
+    }  # fmt: skip
+    blind = pilot.status_counts(rows, blind=True)
+    assert blind == {"gold_broken": 1, "labelled": 2}  # pre-registration, 2026-12-16
+
+
+def test_only_a_summary_that_is_not_blind_counts_disagreements() -> None:
+    rows = [
+        pilot.Row(
+            instance_id="i", repo="r", submitter="s", group_size=1, e_mode="extended",
+            status="labelled", label=1, broken=[], official_agree=False, seconds=1.0,
+        )
+    ]  # fmt: skip
+    assert pilot.label_only_extras(rows, blind=False) == {"official_disagreements": 1}
+    assert pilot.label_only_extras(rows, blind=True) == {}
+
+
+def test_the_dev_job_refuses_to_write_the_held_out_table(tmp_path: Path) -> None:
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text("output: held_out\n", "utf-8")
+    with pytest.raises(ValueError, match="held-out"):
+        pilot.main(cfg)

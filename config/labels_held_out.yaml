@@ -1,0 +1,15 @@
+# The held-out instances of the M7 run: the old list and the new one after the cut
+# (pre-registration, 2026-12-16 and 2026-12-17), by the label settings of dev.
+# Blind: look only at the counts per status in the run summary, never at the label table.
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+k_candidates: 3      # distinct plausible patches per instance (after dedupe)
+reps: 2              # runs per patch; a test counts only if it behaves the same in every run
+timeout_s: 900       # per run; a gold timeout on E falls back to the official files
+seed: 20261206
+docker: docker
+memory: 2g           # per container; workers are measured from the engine's CPUs and memory
+memory_by_repo: {matplotlib/matplotlib: 4g}   # pre-registration, 2026-12-17
+cpus: "2"
+cache: runs/cache    # content-addressed, gitignored; makes the run resumable
+output: held_out     # data/labels/held_out.csv: read by the M7 run only
+workers: 1           # one container at a time, on a machine doing nothing else (D-026, D-056)
