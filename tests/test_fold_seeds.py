@@ -3,7 +3,7 @@ from __future__ import annotations
 from assay.eval.fold_seeds import spread
 
 
-def test_both_fits_are_scored_on_the_same_pairs_and_seeds_change_the_folds() -> None:
+def test_both_fits_are_scored_on_the_same_pairs_for_every_seed() -> None:
     # 30 instances of 2 pairs; one feature that separates the classes with some noise
     rows, y, groups = [], [], []
     for i in range(30):

@@ -128,7 +128,11 @@ class ProbeBox:
         self.runs.append((who, tuple(codes)))
         if who in self.broken:
             return RunResult(log="ASSAY_APPLY_FAILED", exit_code=97, timed_out=False, seconds=1)
-        lines = [line(i, seed, *self.table[who][c]) for i, c in enumerate(codes) for seed in (0, 1)]
+        lines = [
+            line(i, seed, *unstable(self.table[who][c], seed))
+            for i, c in enumerate(codes)
+            for seed in (0, 1)
+        ]
         return RunResult(log=log(*lines), exit_code=0, timed_out=False, seconds=1)
 
 
@@ -335,3 +339,24 @@ def test_signal_b_can_ignore_votes_that_equal_the_unfixed_code_on_issue_checks()
     new = consensus(True)
     # issue checks keep 2 and 0 votes, too few; the change probes still vote and agree
     assert new["consensus_differs"] == 0.0 and new["consensus_no_probe"] == 0.0
+
+
+def unstable(result: Result, seed: int) -> Result:
+    """The output "~" changes with the hash seed, so the probe has no stable result there."""
+    return (result[0], f"~{seed}") if result[1] == "~" else result
+
+
+def test_signal_b_keeps_every_vote_where_the_unfixed_code_has_no_stable_result() -> None:
+    # D-051: with no base result to compare with, no vote equals it
+    unfixed = row(FAIL, OK, out("1"), out("new"))
+    base = row(("ok", "~"), OK, out("1"), out("old"))
+    table = {"base": base, "me": GOOD, "p1": unfixed, "p2": unfixed, "p3": unfixed}
+    table |= {"p4": GOOD, "p5": GOOD}
+    peers = ["p1", "p2", "p3", "p4", "p5"]
+    stage = DiffStage(
+        ProbeWriter(llm(), "m"), lambda i, c: [patch(p) for p in peers], ALL, ignore_base_votes=True
+    )
+    f = stage.run(INST, patch("me"), StageContext(sandbox=ProbeBox(table))).features
+    # issue check 1 keeps its 5 votes and the patch is outvoted 3 to 2; check 2 loses all its
+    # votes (they equal base); the two change probes agree
+    assert f["consensus_differs"] == pytest.approx(1 / 3)

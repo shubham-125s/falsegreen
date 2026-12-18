@@ -176,7 +176,7 @@ def test_every_stage3_variant_is_registered_and_runs_only_its_signals() -> None:
     run_cfg = Path(cfg["combiner_run"]) / "config.yaml"
     fitted = yaml.safe_load(run_cfg.read_text("utf-8"))["variants"]
     assert cfg["variants"] == fitted  # a verifier runs exactly what its model was fitted on
-    assert set(fitted) | {"b0", "b1", "cascade", "stage5"} <= set(REGISTRY)
+    assert set(fitted) | {"b0", "b1", "cascade", "stage5"} == set(REGISTRY)
     assert cfg.get("escalated", "stages12_judge") in fitted
     assert split_signals(["static", "suite"]) == (["static", "suite"], [])
     assert split_signals(["static", "diff.issue"]) == (["static"], ["issue"])

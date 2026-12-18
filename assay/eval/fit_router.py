@@ -11,6 +11,7 @@ import math
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -50,13 +51,21 @@ def verdict_thresholds(
     return min(wrong[math.floor(max_missed * len(wrong) + 1e-9)], t_reject), t_reject
 
 
+def escalated_eval(cfg: dict[str, Any]) -> tuple[Path, str]:
+    """The eval run of the escalated pairs' variant, and that variant, as its run recorded it.
+    `escalated` since the refit; M6's config named the run under `stages12_judge`."""
+    run = Path(cfg.get("escalated") or cfg["stages12_judge"])
+    verifier: str = yaml.safe_load((run / "config.yaml").read_text("utf-8"))["verifier"]
+    return run, verifier
+
+
 def main(config_path: Path) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     commit = git_sha()
     keys, _, b1_usd = load_run(Path(cfg["b1"]))
     keys1, first, _ = load_run(Path(cfg["stages12"]))
-    # the eval run of the variant escalated pairs get: `escalated` since the refit, M6's key before
-    keys2, full, usd = load_run(Path(cfg.get("escalated") or cfg["stages12_judge"]))
+    full_run, variant = escalated_eval(cfg)
+    keys2, full, usd = load_run(full_run)
     if not keys == keys1 == keys2:
         raise ValueError("the eval runs do not score the same labelled pairs")
     y = [k[2] for k in keys]
@@ -72,6 +81,7 @@ def main(config_path: Path) -> None:
         "commit": commit,
         "run": run_dir.as_posix(),
         "combiner_run": cfg["combiner_run"],
+        "escalated": variant,
     }
     (run_dir / "outputs" / "router.yaml").write_text(yaml.safe_dump(router), "utf-8")
     write_summary(run_dir, {

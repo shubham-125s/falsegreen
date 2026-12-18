@@ -148,10 +148,11 @@ def pairs_without_evidence(
 def load_gaps(cfg: dict[str, Any], stages: Iterable[str]) -> Gaps:
     """`cfg` is config/verifier_stages.yaml; `stages` are keys of its `evidence_runs`."""
     dev = json.loads((Path(cfg["combiner_run"]) / "summary.json").read_text("utf-8"))
-    runs = {Path(cfg["evidence_runs"][s]) for s in stages}
     replayed = cfg.get("replayed_runs", {})  # stage -> the committed runs its evidence run replays
-    recorded = {Path(r) for s in stages for r in replayed.get(s, [])}
-    pairs = pairs_without_evidence(runs, recorded)
+    pairs: frozenset[tuple[str, str]] = frozenset()
+    for s in stages:  # per stage: a gap recorded for one stage never excuses another
+        recorded = [Path(r) for r in replayed.get(s, [])]
+        pairs |= pairs_without_evidence([Path(cfg["evidence_runs"][s])], recorded)
     return Gaps(share_wrong=dev["wrong"] / dev["pairs"], pairs=pairs)
 
 
@@ -224,6 +225,7 @@ class Router(BaseModel):
     commit: str
     run: str
     combiner_run: str  # the models whose scores the thresholds were fitted on
+    escalated: str = "stages12_judge"  # the variant of escalated pairs; M6's has no such field
 
     def verdict(self, p: float) -> Verdict:
         if p >= self.t_reject:
@@ -386,9 +388,15 @@ def load_router(
     path: Path = Path("config/router.yaml"), models: Path = Path("config/verifier_stages.yaml")
 ) -> Router:
     router = Router.model_validate(yaml.safe_load(path.read_text("utf-8")))
-    used = yaml.safe_load(models.read_text("utf-8"))["combiner_run"]
+    cfg = yaml.safe_load(models.read_text("utf-8"))
+    used = cfg["combiner_run"]
     if router.combiner_run != used:
         raise ValueError(f"{path} was fitted on {router.combiner_run}, but the models are {used}")
+    escalated = cfg.get("escalated", "stages12_judge")
+    if router.escalated != escalated:
+        raise ValueError(
+            f"{path} was fitted for {router.escalated}, but {models} escalates to {escalated}"
+        )
     return router
 
 
