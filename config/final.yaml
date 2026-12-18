@@ -1,0 +1,10 @@
+# The single M7 run on the test split (assay.eval.final; D-057). Same metric settings as the
+# dev evals (config/eval_dev_all.yaml); the labels are fixed in assay/eval/final.py.
+models: config/verifier_test.yaml  # the dev models and router, with the test stage runs as evidence
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments   # leaderboard cache: candidate patches (no download here)
+seed: 20261206
+resamples: 2000
+max_false_alarm: 0.10
+ece_bins: 10
+wide_ci: 0.10       # flag intervals wider than the smallest pre-registered margin (H1)

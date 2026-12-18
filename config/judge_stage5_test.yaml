@@ -1,0 +1,13 @@
+# The held-out set for the M7 run (D-058): the settings of config/judge_stage5_all.yaml, which the
+# dev models were fitted on. Reads the pair list only, never the held-out label table.
+evidence_from: config/stages_test.yaml
+judge:               # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16 (M6)
+  model: global.moonshotai.kimi-k3.1
+  max_usd: 5.0       # per run, the limit of budget.yaml; rerun until no call is left unsent
+  effort: low
+  max_tokens: 4000   # thinking included
+  max_chars: 20000   # of the issue, of the patch and of the evidence
+labels: data/labels/held_out_pairs.csv   # pairs and statuses only: it has no label column
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206

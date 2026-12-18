@@ -169,10 +169,12 @@ def write_report(run_dir: Path, cfg: dict[str, Any], verifier: str) -> Path:
     vcount = Counter(verdicts)
     let_through = sum(1 for label, v in zip(y, verdicts, strict=True) if label and v == "trust")
     lines = [
-        f"# Evaluation report: {verifier} on dev",
+        f"# Evaluation report: {verifier} on {cfg.get('split', 'dev')}",
         "",
-        "Dev figures are development numbers. H1 to H3 are decided only on the single M7 run "
-        "on the test split (docs/PREREGISTRATION.md).",
+        "The single M7 run on the test split; H1 to H3 are decided in its comparisons."
+        if cfg.get("split") == "test"
+        else "Dev figures are development numbers. H1 to H3 are decided only on the single M7 "
+        "run on the test split (docs/PREREGISTRATION.md).",
         "",
         "## Sample",
         "",

@@ -148,6 +148,16 @@ def instance_ids(by_repo: dict[str, list[str]], cfg: dict[str, Any]) -> list[str
     return pick(by_repo, n, cfg["seed"]) if n else every
 
 
+def write_pairs(rows: Sequence[Row], path: Path) -> Path:
+    """Every pair with its status and nothing about its label: what the stage runners read."""
+    cols = ["instance_id", "repo", "submitter", "status"]
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(cols)
+        w.writerows([getattr(r, c) for c in cols] for r in rows)
+    return path
+
+
 def status_counts(rows: Sequence[Row], blind: bool) -> dict[str, int]:
     """Pairs per status; per label too, unless blind (held-out instances before the M7 run may
     show only counts per status: pre-registration, 2026-12-16)."""
@@ -237,6 +247,9 @@ def label(cfg: dict[str, Any], eligible: Sequence[str], blind: bool) -> Path:
             w.writerow({**r.model_dump(), "broken": ";".join(r.broken)})
     Path("data/labels").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(out, f"data/labels/{name}.csv")
+    if blind:  # the stage runners read this list, never the label table (D-058)
+        pairs = write_pairs(rows, run_dir / "outputs" / f"{name}_pairs.csv")
+        shutil.copyfile(pairs, f"data/labels/{name}_pairs.csv")
     secs = sb.run_seconds
     sizes = [v for v in disk.values() if v]
     summary = {

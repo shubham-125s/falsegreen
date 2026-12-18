@@ -156,7 +156,7 @@ def test_a_run_with_failed_calls_ends_with_an_error(
     cfg = tmp_path / "c.yaml"
     cfg.write_text("{labels: l, dataset: d, experiments: e, seed: 1}", "utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(write_probes, "labelled_rows", lambda p: [row("i-1", "r", "a")])
+    monkeypatch.setattr(write_probes, "pair_rows", lambda p: [row("i-1", "r", "a")])
     monkeypatch.setattr(write_probes, "dev_pair_loader", lambda *a: load)
     monkeypatch.setattr(write_probes, "run_cost", lambda run_id: {"total": 0.0})
     monkeypatch.setattr(write_probes, "probe_writer", lambda *a: ProbeWriter(FakeLLM([]), "m"))

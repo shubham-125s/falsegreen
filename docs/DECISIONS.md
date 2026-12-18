@@ -427,3 +427,31 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - `.gitattributes` marks `*held_out*.csv` as `-diff`, so `git diff`, `show` and `log -p` never print a held-out label table.
   - The dev labelling job refuses the output name `held_out`.
   - The relabel config says that its rows go into `dev_all.csv` by hand.
+
+## D-057 The final run and its calibration
+- Date: 2026-12-18. Before any test label or test stage result exists.
+- Calibration: **Platt**, the human's choice (isotonic was the alternative; with 9 wrong pairs in dev it would overfit). The models already are Platt scaling: every combiner is an L2 logistic regression fitted on dev, and `judge_cal` recalibrates the judge's log-odds with one slope and one intercept. So no further calibration step is added; B1 stays uncalibrated, as pre-registered.
+- `assay/eval/final.py` (config `config/final.yaml`): the single M7 run. It refuses uncommitted changes and any earlier final run (a run whose config has `m7_final: true`). It scores b0, b1, the cascade and every ablation on the held-out labels, each from the committed test stage runs that `config/verifier_test.yaml` will name (written once those runs exist; same models and router as dev). Scoring replays at `max_usd 0`, so the run itself pays for no model call.
+- Comparisons: against b0 (stages12, which decides H1; stage 1, 2, 3 alone), against stages12 (stages123, which decides H2; each stage-3 signal), against b1 (the cascade, which decides H3; judge_cal, stage 5, stages12_judge). The rule of `assay/eval/bootstrap.py` decides; `summary.json` holds `h1`, `h2`, `h3`.
+- `compare.py`'s table is now a function shared with the final run; the dev command is unchanged. Eval reports name their split.
+
+## D-058 Stage configs for the held-out set
+- Date: 2026-12-18. Before any test label or test stage result exists.
+- **The stage runs never open the held-out label table.** The blind labelling job also writes `data/labels/held_out_pairs.csv`: instance, repository, submitter and status of every pair, with no label column (`pilot.write_pairs`). `stage_run`, `judge_run` and `write_probes` read pairs through `run.pair_rows`, which never reads a label, on dev and test alike.
+- **Same settings as the dev runs the models were fitted on:** `config/stages_test.yaml`, `diff_test.yaml`, `judge_stage5_test.yaml` and `judge_b1_test.yaml` are their dev twins (`*_dev_all.yaml`, `judge_*_all.yaml`) with three changes only: the pair list, stage 5's evidence from the test stage runs, and `max_usd`. `tests/test_final.py` fails on any other difference.
+- **Money:** dev cost per pair was about $0.03-0.05 for stage 3 and $0.012 for each judge (ledger, runs of 2026-12-16 and 2026-12-17). For about 320 test pairs that is roughly $21; $19.23 of the $50 total is spent, so about $31 is left. `max_usd: 5.0` is the per-run limit of `config/budget.yaml` (not raised): a run that reaches it records "call not sent", and the same config is run again, replaying the saved replies, until no call is left unsent. Only a run without unsent calls can be an evidence run (`pairs_without_evidence`).
+- Containers: as many as the machine fits, measured as for the dev stage runs (`workers_for`), so stage 2's timeouts behave as in the runs the models learned from. Only the labelling runs one container at a time (D-056).
+- `config/verifier_test.yaml` is written once the test stage runs exist; it names them as evidence runs and keeps the dev models and router.
+
+## D-059 The review of the final run and the test stage configs
+- Date: 2026-12-18. Independent reviewer subagent on `m7-final` (D-057, D-058). Nothing blocked merging; one finding blocked the run itself, three should be fixed. All four are taken in:
+  - **A crash must not use up the test split** (blocking). `final.py` built its run, with the `m7_final` marker, before scoring; a wrong config or an unfinished evidence run would have crashed after writing test labels and refused every later attempt. Now every system scores every pair from the pair list first (`run.predict_all`, no label read), then the labels are read, checked to list the same pairs, and only then is the run made (`run.write_eval`). A test makes one system fail: no run is left and no label is read.
+  - **The runs behind the scores must be committed.** `git_sha` leaves `runs/` out of its check, so `final.py` also refuses when the combiner run, the router's run, an evidence run or a replayed run is untracked or changed (`final.evidence`, `final.uncommitted`).
+  - **Labels after predictions everywhere.** `run_eval` read the labels before predicting (kept in memory only, never seen by a verifier). It now predicts from `pair_rows` first and reads labels afterwards, for dev evals as well.
+  - **The pair list depends on the code version.** Only code with D-058 writes `held_out_pairs.csv`, and writing it later would mean opening the label table. The held-out labelling machine must run a bundle of `m7-final` or later; this is in STATUS for the launch.
+- Minor findings, taken in afterwards:
+  - The final summary has the sample size (instances, pairs, wrong) next to the decisions.
+  - Platt is in the pre-registration's deviations log (2026-12-18), not only in D-057.
+  - Tests: H2's decision is checked; every system is a registered verifier with a fitted model; `config/final.yaml` keeps the metric settings of `config/eval_dev_all.yaml`.
+  - The run-once guard reads an empty `config.yaml` as no final run. It still sees this machine's `runs/` only: kept, with a `shortcut:` comment, because the final run happens on the laptop after every run is synced.
+  - Stages 1-2 rescore from the container cache: a container run missing from it stops the final run after scoring, before the run exists and before any label is read (`final.container_misses`). Copy `runs/cache` from the machines first.

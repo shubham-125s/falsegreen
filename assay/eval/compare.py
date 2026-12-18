@@ -85,24 +85,18 @@ def compare(
     }, own
 
 
-def main(argv: Sequence[str]) -> Path:
-    base, *others = map(Path, argv)
-    # the baseline eval's own settings and labels, so the comparison records what it compared
-    cfg = yaml.safe_load((base / "config.yaml").read_text("utf-8"))
-    cfg.pop("verifier")
-    names = {
-        r: yaml.safe_load((r / "config.yaml").read_text("utf-8"))["verifier"]
-        for r in (base, *others)
-    }
-    run_dir = new_run(
-        {**cfg, "baseline": base.as_posix(), "compared": [r.as_posix() for r in others]},
-        cfg["seed"],
-    )
+def comparison(
+    names: dict[Path, str], base: Path, others: Sequence[Path], cfg: dict[str, Any], split: str
+) -> tuple[str, dict[str, Any]]:
+    """Markdown table and summary of `others` against `base`. On "test" (the M7 run) the
+    pre-registered rule decides the hypotheses; on "dev" it is only applied for information."""
     lines = [
-        f"# Comparison with {names[base]} on dev",
+        f"# Comparison with {names[base]} on {split}",
         "",
         "Differences are system minus baseline, from the same bootstrap draws over instances.",
-        "Development figures: the hypotheses are decided only on the M7 test run.",
+        "The single M7 run on the test split decides H1 to H3."
+        if split == "test"
+        else "Development figures: the hypotheses are decided only on the M7 test run.",
         "",
         "| system | metric | difference | interval | level | undefined resamples |",
         "|---|---|---|---|---|---|",
@@ -132,9 +126,27 @@ def main(argv: Sequence[str]) -> Path:
                 rule = bs.decide_cheaper(d.lo, d.hi, margin, share)
             else:
                 rule = bs.decide(d.point, d.lo, d.hi, margin)
-            summary[f"{name.lower()}_rule_applied_to_dev"] = rule
+            key = name.lower() if split == "test" else f"{name.lower()}_rule_applied_to_dev"
+            summary[key] = rule
+    return "\n".join(lines + values) + "\n", summary
+
+
+def main(argv: Sequence[str]) -> Path:
+    base, *others = map(Path, argv)
+    # the baseline eval's own settings and labels, so the comparison records what it compared
+    cfg = yaml.safe_load((base / "config.yaml").read_text("utf-8"))
+    cfg.pop("verifier")
+    names = {
+        r: yaml.safe_load((r / "config.yaml").read_text("utf-8"))["verifier"]
+        for r in (base, *others)
+    }
+    run_dir = new_run(
+        {**cfg, "baseline": base.as_posix(), "compared": [r.as_posix() for r in others]},
+        cfg["seed"],
+    )
+    text, summary = comparison(names, base, others, cfg, "dev")
     (run_dir / "report").mkdir()
-    (run_dir / "report" / "comparison.md").write_text("\n".join(lines + values) + "\n", "utf-8")
+    (run_dir / "report" / "comparison.md").write_text(text, "utf-8")
     write_summary(run_dir, summary)
     print(run_dir)
     return run_dir
