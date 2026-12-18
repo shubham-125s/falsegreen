@@ -69,6 +69,7 @@
 ## Budget
 LLM spend: $19.23 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033), probably slightly too low (D-040). Session of 2026-12-18 (refit): $0.00, all replies replayed. Before it: $7.35 (pilot $1.93, new dev $5.42). About $26 to $27 is projected for the test instances, which leaves about $4.
 EC2 in the M7 data session (2026-12-16 to 2026-12-18), Spot `c5.4xlarge` and one `m6i.4xlarge`, estimated from hours and Spot prices, not from the bill: about $4.07 (pilot about $2.47, new dev labels and stages 1-2 about $1.05, a wasted stage 3 machine about $0.42, stage 3 about $0.13).
+Backup, keep after M7: bucket `assay-backup-17d72b13` (us-east-1, private, versioned, no expiry) holds `runs/cache/` (3768 files) and `.cache/llm/` (876 files) as of 2026-12-18; refresh with `aws s3 sync <folder> s3://assay-backup-17d72b13/<folder> --profile falsegreen`. `data/raw/experiments/` is not in it.
 AWS resources left by the M7 data session (none by the refit): bucket `assay-pilot-d00e982d673e2ab7` (private, no policy, objects expire after 14 days) and security group `assay-m7`; delete both when M7 is done.
 
 ## Known limitations
