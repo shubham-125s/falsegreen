@@ -60,7 +60,7 @@
   - M5 ablation on `dev_all` (D-052), comparison `runs/20261218T132031Z-f3699f`: no stage 3 variant beats stages 1-2 on dev; `stages123` -0.058 [-0.260, +0.049]; stage 3 alone ranks wrong patches below correct ones (ROC-AUC 0.275). The H2 rule on dev reads "refuted" (development only).
   - Fold seeds `runs/20261218T124323Z-ff65bc`: the fold seed moves dev PR-AUC of `stages12` between 0.21 and 0.49 (0.23 to 0.49 for the fits on all 223 pairs); leaving out django-15732's 3 pairs has no direction.
 - M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
-- Hardening after the review (D-053): gaps per stage, the router names its escalated variant (refitted, same thresholds, `runs/20261218T132604Z-bcd71a`), missing tests added.
+- Hardening after the review (D-053): gaps per stage, the router names its escalated variant (refitted, same thresholds, `runs/20261218T150940Z-dbc8dd`, D-054), missing tests added; reviewed, nothing blocking.
 - Not done for M7 yet: relabelling sympy-13480 and sympy-13551 on a quiet machine, then the refit again by the same commands (D-051); the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
 
 ## Blocked / questions for the human
