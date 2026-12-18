@@ -16,7 +16,7 @@ from assay.eval import bootstrap as bs
 from assay.eval import run as er
 from assay.eval import verifiers as vf
 from assay.eval.compare import cost_share
-from assay.eval.fit_router import cascade_scores, escalate_at, verdict_thresholds
+from assay.eval.fit_router import cascade_scores, escalate_at, escalated_eval, verdict_thresholds
 from assay.eval.frontier import frontier, plot
 from assay.eval.judge_agreement import agreement, spearman
 from assay.eval.judge_run import judge_all
@@ -282,3 +282,24 @@ def test_scoring_never_pays_the_judge(monkeypatch: pytest.MonkeyPatch) -> None:
     vf.REGISTRY["b1"]()
     vf.stages_verifier("stages12_judge")
     assert limits == [0, 0]
+
+
+def test_the_router_names_the_variant_it_was_fitted_for(tmp_path: Path) -> None:
+    router = vf.load_router()
+    cfg = yaml.safe_load(Path("config/verifier_stages.yaml").read_text("utf-8"))
+    assert router.escalated == cfg["escalated"] == "judge_cal"
+    assert vf.cascade().full.name == "judge_cal"  # type: ignore[attr-defined]
+    other = tmp_path / "m.yaml"
+    other.write_text(yaml.safe_dump({**cfg, "escalated": "stages12_judge"}), "utf-8")
+    with pytest.raises(ValueError, match="judge_cal"):
+        vf.load_router(models=other)
+
+
+def test_fit_router_takes_the_escalated_variant_from_its_eval_run(tmp_path: Path) -> None:
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "a" / "config.yaml").write_text("verifier: judge_cal\n", "utf-8")
+    (tmp_path / "b" / "config.yaml").write_text("verifier: stages12_judge\n", "utf-8")
+    assert escalated_eval({"escalated": str(tmp_path / "a")}) == (tmp_path / "a", "judge_cal")
+    m6 = {"stages12_judge": str(tmp_path / "b")}  # M6's config names no `escalated`
+    assert escalated_eval(m6) == (tmp_path / "b", "stages12_judge")

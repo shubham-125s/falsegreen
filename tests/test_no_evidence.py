@@ -19,6 +19,7 @@ from assay.eval.verifiers import (
     Prediction,
     Router,
     StagesVerifier,
+    load_gaps,
     pairs_without_evidence,
 )
 from assay.stages.base import Stage, StageContext, StageError, StageResult
@@ -157,3 +158,20 @@ def test_a_replay_keeps_only_the_gaps_its_committed_run_recorded(tmp_path: Path)
         pairs_without_evidence([replay], recorded=[first])
     replay = stage_run(tmp_path / "c", {"s": None}, "run budget: $0; call not sent")
     assert pairs_without_evidence([replay], recorded=[first]) == {("i", "s")}
+
+
+def test_a_recorded_gap_of_one_stage_does_not_excuse_another_stage(tmp_path: Path) -> None:
+    dev = tmp_path / "dev"
+    (dev / "outputs").mkdir(parents=True)
+    (dev / "summary.json").write_text('{"wrong": 1, "pairs": 4}', "utf-8")
+    judge_gap = stage_run(tmp_path / "j0", {"s": None}, "no structured output: max_tokens")
+    diff = stage_run(tmp_path / "d", {"s": None}, "run budget: $0; call not sent")
+    judge = stage_run(tmp_path / "j", {"s": None}, "run budget: $0; call not sent")
+    cfg = {
+        "combiner_run": str(dev),
+        "evidence_runs": {"diff": str(diff), "judge": str(judge)},
+        "replayed_runs": {"judge": [str(judge_gap)]},
+    }
+    assert load_gaps(cfg, ["judge"]).pairs == {("i", "s")}
+    with pytest.raises(ValueError, match="never sent"):  # diff's replay has no recorded gap
+        load_gaps(cfg, ["diff", "judge"])
