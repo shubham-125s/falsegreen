@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M7, preparation: the refit on old and new dev is done (D-051); relabelling two sympy instances and the test labels are next
-**Last session:** 2026-12-18 on branch `m7-refit` (local, not pushed, from `main`): the refit on old and new dev, without model calls
+**Current milestone:** M7, preparation: the refit on old and new dev, its ablation and two reviews are done (D-051 to D-054); the paid steps are next
+**Last session:** 2026-12-18, branches `m7-refit`, `m7-ablation`, `m7-hardening`, `m7-hardening-2`, all merged into `main` (local, not pushed): the refit on old and new dev, the M5 ablation on it, two independent reviews and their fixes; $0 of model calls
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -85,7 +85,7 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 
 ## Next session should start with
 1. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
-2. Open the session in `falsegreen/falsegreen`. `m7-refit` is merged into `main`, local only; push `main` or keep the laptop's copy safe.
+2. Open the session in `falsegreen/falsegreen`. All work is on `main`, local only; push `main` or keep the laptop's copy safe.
 3. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
 4. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
 
