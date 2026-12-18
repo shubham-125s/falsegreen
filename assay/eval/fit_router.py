@@ -1,8 +1,8 @@
 """Choose the cascade's thresholds on dev, by the pre-registered rules (M6).
 
-Run: `uv run python -m assay.eval.fit_router config/router_fit.yaml`. Reads the eval runs of B1,
-`stages12` and `stages12_judge`; writes runs/<id>/outputs/router.yaml, to be copied to
-config/router.yaml.
+Run: `uv run python -m assay.eval.fit_router config/router_fit_all.yaml`. Reads the eval runs of
+B1, `stages12` and the variant of escalated pairs (`escalated`, or M6's key `stages12_judge`);
+writes runs/<id>/outputs/router.yaml, naming that variant, to be copied to config/router.yaml.
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def main(config_path: Path) -> None:
     write_summary(run_dir, {
         **router,
         "pairs": len(y),
-        "escalated": sum(p >= at for p in first),
+        "escalated_pairs": sum(p >= at for p in first),  # runs before D-054 call it "escalated"
         "usd_per_verdict": m.per_verdict(spent),
         "b1_usd_per_verdict": m.per_verdict(b1_usd),
     })  # fmt: skip

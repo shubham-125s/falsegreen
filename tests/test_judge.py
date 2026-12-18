@@ -303,3 +303,12 @@ def test_fit_router_takes_the_escalated_variant_from_its_eval_run(tmp_path: Path
     assert escalated_eval({"escalated": str(tmp_path / "a")}) == (tmp_path / "a", "judge_cal")
     m6 = {"stages12_judge": str(tmp_path / "b")}  # M6's config names no `escalated`
     assert escalated_eval(m6) == (tmp_path / "b", "stages12_judge")
+
+
+def test_a_router_without_its_variant_is_m6s_and_loads_with_m6s_config(tmp_path: Path) -> None:
+    m6 = Path("runs/20261216T172727Z-6f5f33/outputs/router.yaml")
+    router = Router.model_validate(yaml.safe_load(m6.read_text("utf-8")))
+    assert router.escalated == "stages12_judge"
+    models = tmp_path / "m6.yaml"  # M6's verifier config named no `escalated`
+    models.write_text(f"combiner_run: {router.combiner_run}\n", "utf-8")
+    assert vf.load_router(m6, models) == router
