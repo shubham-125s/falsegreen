@@ -122,20 +122,26 @@ NO_GAPS = Gaps()
 PASSING = ("Throttling", "ConnectionClosed", "EndpointConnection", "Expired")
 
 
-def pairs_without_evidence(stage_runs: Iterable[Path]) -> frozenset[tuple[str, str]]:
+def pairs_without_evidence(
+    stage_runs: Iterable[Path], recorded: Iterable[Path] = ()
+) -> frozenset[tuple[str, str]]:
     """The pairs these runs recorded without a result. Scoring stops on any other missing
     result, so a run that was forgotten, stopped by the budget or not rerun cannot pass as a gap.
-    `NoCredentials` stays a gap: machines without model access record it for a missing reply."""
+    `NoCredentials` stays a gap: machines without model access record it for a missing reply.
+    `recorded`: committed runs that a stage run replays at max_usd 0. A call the replay could not
+    send is a gap only where one of them already records the pair without a result."""
+    before = pairs_without_evidence(recorded) if recorded else frozenset()
     out = set()
     for run in stage_runs:
         for line in (run / "outputs" / "stages.jsonl").read_text("utf-8").splitlines():
             r = json.loads(line)
             if r["stages"] is None:
-                if "call not sent" in r["reason"]:  # BudgetExceeded
+                key = (r["instance_id"], r["submitter"])
+                if "call not sent" in r["reason"] and key not in before:  # BudgetExceeded
                     raise ValueError(f"{run}: a model call was never sent; finish the run first")
                 if any(p in r["reason"] for p in PASSING):
                     raise ValueError(f"{run}: {r['instance_id']} failed in passing; rerun first")
-                out.add((r["instance_id"], r["submitter"]))
+                out.add(key)
     return frozenset(out)
 
 
@@ -143,7 +149,10 @@ def load_gaps(cfg: dict[str, Any], stages: Iterable[str]) -> Gaps:
     """`cfg` is config/verifier_stages.yaml; `stages` are keys of its `evidence_runs`."""
     dev = json.loads((Path(cfg["combiner_run"]) / "summary.json").read_text("utf-8"))
     runs = {Path(cfg["evidence_runs"][s]) for s in stages}
-    return Gaps(share_wrong=dev["wrong"] / dev["pairs"], pairs=pairs_without_evidence(runs))
+    replayed = cfg.get("replayed_runs", {})  # stage -> the committed runs its evidence run replays
+    recorded = {Path(r) for s in stages for r in replayed.get(s, [])}
+    pairs = pairs_without_evidence(runs, recorded)
+    return Gaps(share_wrong=dev["wrong"] / dev["pairs"], pairs=pairs)
 
 
 class StagesVerifier:
