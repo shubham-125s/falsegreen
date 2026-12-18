@@ -83,7 +83,7 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Fix the review's open items (D-051), on branch `m7-ablation` or a new one; merge `m7-ablation` (D-052) first.
+1. Fix the review's open items (D-051) on a new branch from `main`.
 2. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
 3. Open the session in `falsegreen/falsegreen`. `m7-refit` is merged into `main`, local only; push `main` or keep the laptop's copy safe.
 4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
