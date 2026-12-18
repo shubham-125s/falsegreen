@@ -1,7 +1,7 @@
 # Relabelling sympy-13480 and sympy-13551 (pre-registration, 2026-12-16; D-026, D-045): from
 # scratch without cached results, one container at a time, on a machine doing nothing else, with
-# the label settings of config/labels_dev.yaml. The new rows replace the old ones in
-# data/labels/dev_all.csv whatever they are; data/labels/dev.csv keeps the old rows.
+# the label settings of config/labels_dev.yaml. Its rows are put by hand in place of the old ones
+# in data/labels/dev_all.csv, whatever they are (D-055); data/labels/dev.csv keeps the old rows.
 dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
 instances: [sympy__sympy-13480, sympy__sympy-13551]
 k_candidates: 3      # as config/labels_dev.yaml: the same seeded draw gives the same candidates

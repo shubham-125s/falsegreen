@@ -1,0 +1,2 @@
+# Held-out label tables stay unread before the M7 run (D-056): never show their contents in a diff.
+*held_out*.csv -diff

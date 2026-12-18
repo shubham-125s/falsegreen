@@ -12,5 +12,4 @@ memory_by_repo: {matplotlib/matplotlib: 4g}   # pre-registration, 2026-12-17
 cpus: "2"
 cache: runs/cache    # content-addressed, gitignored; makes the run resumable
 output: held_out     # data/labels/held_out.csv: read by the M7 run only
-# workers: not set, measured from the machine. D-026 suggests gold runs one at a time on a
-# quiet machine for the held-out set; whether to do that is decided before the run (cost, time).
+workers: 1           # one container at a time, on a machine doing nothing else (D-026, D-056)

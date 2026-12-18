@@ -8,7 +8,10 @@ ALLOWED = {
     Path("assay/eval/final.py"),
     Path("assay/data/split.py"),
     Path("assay/data/held_out_labels.py"),  # labels the held-out set, blind (M7)
+    Path("tests/test_held_out.py"),  # checks that job's list against the files
 }
+# the held-out job's reader and label table: only these may name them (D-056)
+HELD_OUT_READERS = ALLOWED | {Path("config/labels_held_out.yaml")}
 SKIP_DIRS = {".venv", ".git", "data", "runs", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
 
 
@@ -48,3 +51,15 @@ def test_leakage_scan_sees_the_package() -> None:
     files = _code_files()
     assert Path("assay/data/swebench.py") in files
     assert Path("tests/test_data.py") in files
+
+
+def test_only_the_held_out_job_and_final_eval_name_its_reader_and_labels() -> None:
+    needles = ("held_out" + "_ids", "held_out" + "_labels", "held_out" + ".csv")
+    offenders = [
+        str(p)
+        for p in _code_files()
+        if p not in HELD_OUT_READERS
+        and p != Path("tests/test_leakage.py")
+        and any(n in (ROOT / p).read_text("utf-8", errors="ignore") for n in needles)
+    ]
+    assert offenders == []

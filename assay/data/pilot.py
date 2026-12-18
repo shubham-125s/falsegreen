@@ -140,7 +140,9 @@ def instance_ids(by_repo: dict[str, list[str]], cfg: dict[str, Any]) -> list[str
     every = sorted(i for v in by_repo.values() for i in v)
     if named := cfg.get("instances"):
         if unknown := set(named) - set(every):
-            raise ValueError(f"not dev instances with a plausible candidate: {sorted(unknown)}")
+            raise ValueError(
+                f"not eligible instances with a plausible candidate: {sorted(unknown)}"
+            )
         return sorted(named)
     n = cfg.get("n_instances")  # None: every dev instance with a plausible candidate
     return pick(by_repo, n, cfg["seed"]) if n else every
@@ -155,8 +157,15 @@ def status_counts(rows: Sequence[Row], blind: bool) -> dict[str, int]:
     return dict(sorted(counts.items()))
 
 
+def label_only_extras(rows: Sequence[Row], blind: bool) -> dict[str, int]:
+    """Summary figures that tell how many patches are wrong: never in a blind summary."""
+    return {} if blind else {"official_disagreements": sum(r.official_agree is False for r in rows)}
+
+
 def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
+    if cfg.get("output") == "held_out":  # D-056: only the blind held-out job writes that table
+        raise ValueError("the held-out table is written by the blind held-out job only (D-056)")
     label(cfg, dev_ids(part=cfg.get("part", "dev")), blind=False)  # see READABLE in split.py
 
 
@@ -234,6 +243,7 @@ def label(cfg: dict[str, Any], eligible: Sequence[str], blind: bool) -> Path:
         "instances": ids,
         "s3_entries": len(lb.s3_entries(cache)),
         "with_plausible": sum(bool(v) for v in pool.values()),
+        "without_plausible": sorted(i for i in eligible if not pool[i]),  # counted, not labelled
         "plausible": {i: len(pool[i]) for i in ids},
         "distinct": distinct,
         "rows": len(rows),
@@ -254,8 +264,7 @@ def label(cfg: dict[str, Any], eligible: Sequence[str], blind: bool) -> Path:
             "max": max(sizes, default=None),
         },
     }
-    if not blind:  # disagreeing with the official result says how many are wrong
-        summary["official_disagreements"] = sum(r.official_agree is False for r in rows)
+    summary |= label_only_extras(rows, blind)
     write_summary(run_dir, summary)
     print(run_dir, json.dumps(summary, indent=1))
     return run_dir
