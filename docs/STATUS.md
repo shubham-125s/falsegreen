@@ -60,7 +60,8 @@
   - M5 ablation on `dev_all` (D-052), comparison `runs/20261218T132031Z-f3699f`: no stage 3 variant beats stages 1-2 on dev; `stages123` -0.058 [-0.260, +0.049]; stage 3 alone ranks wrong patches below correct ones (ROC-AUC 0.275). The H2 rule on dev reads "refuted" (development only).
   - Fold seeds `runs/20261218T124323Z-ff65bc`: the fold seed moves dev PR-AUC of `stages12` between 0.21 and 0.49 (0.23 to 0.49 for the fits on all 223 pairs); leaving out django-15732's 3 pairs has no direction.
 - M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
-- Not done for M7 yet: the review's hardening items (D-051, "Open after the review"); relabelling sympy-13480 and sympy-13551 on a quiet machine, then the refit again by the same commands (D-051); the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
+- Hardening after the review (D-053): gaps per stage, the router names its escalated variant (refitted, same thresholds, `runs/20261218T132604Z-bcd71a`), missing tests added.
+- Not done for M7 yet: relabelling sympy-13480 and sympy-13551 on a quiet machine, then the refit again by the same commands (D-051); the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
 
 ## Blocked / questions for the human
 - None open. The paid steps still ahead (relabelling two sympy instances, test labels and stages, about $26 to $27 of Kimi plus machine time) each need approval.
@@ -83,10 +84,9 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Fix the review's open items (D-051) on a new branch from `main`.
-2. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
-3. Open the session in `falsegreen/falsegreen`. `m7-refit` is merged into `main`, local only; push `main` or keep the laptop's copy safe.
-4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
-5. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
+1. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
+2. Open the session in `falsegreen/falsegreen`. `m7-refit` is merged into `main`, local only; push `main` or keep the laptop's copy safe.
+3. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
+4. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
 
 Working agreements: the human delegated full control (D-019); commit after each green step with a Conventional Commit subject **and** a description body, with no AI/Claude attribution lines; never raise `config/budget.yaml`; ask before anything that costs money (for example EC2).
