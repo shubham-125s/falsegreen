@@ -64,10 +64,18 @@ def systems(models: Path) -> dict[str, Callable[[], v.Verifier]]:
 
 
 def earlier_final(root: Path) -> Path | None:
+    # shortcut: sees this machine's runs/ only; the final run happens here, after a full sync
     for cfg in sorted(root.glob("*/config.yaml")):
-        if yaml.safe_load(cfg.read_text("utf-8")).get("m7_final"):
+        if (yaml.safe_load(cfg.read_text("utf-8")) or {}).get("m7_final"):
             return cfg.parent
     return None
+
+
+def container_misses(verifier: object) -> int:
+    """Container runs a verifier executed instead of replaying them from the cache."""
+    sandbox = getattr(getattr(verifier, "context", None), "sandbox", None)
+    inner = [getattr(verifier, a) for a in ("cheap", "full") if hasattr(verifier, a)]  # Cascade
+    return int(getattr(sandbox, "misses", 0)) + sum(container_misses(i) for i in inner)
 
 
 def evidence(models: Path, router: Path = Path("config/router.yaml")) -> list[str]:
@@ -109,7 +117,11 @@ def run_final(
     # Every score before the run exists: a failure here leaves no final run and reads no label.
     rows = pair_rows(pairs)
     order = ["b0", "b1", *[s for group in GROUPS.values() for s in group]]
-    scored = {n: predict_all(make[n](), rows, load_pair, root / "ledger.jsonl") for n in order}
+    built = {n: make[n]() for n in order}
+    scored = {n: predict_all(built[n], rows, load_pair, root / "ledger.jsonl") for n in order}
+    # a container run missing from the cache was run again here, not taken from the evidence runs
+    if missed := {n: k for n, b in built.items() if (k := container_misses(b))}:
+        raise SystemExit(f"container runs not in the cache (copy runs/cache first): {missed}")
     truth = labelled_rows(labels)
     if [(r.instance_id, r.submitter) for r in truth] != [
         (r.instance_id, r.submitter) for r in rows
@@ -133,7 +145,12 @@ def run_final(
     (run_dir / "report").mkdir()
     (run_dir / "report" / "comparisons.md").write_text("\n".join(texts), "utf-8")
     decisions = {h: g[h] for g in summary.values() for h in HYPOTHESES if h in g}
-    write_summary(run_dir, {**decisions, "comparisons": summary})
+    sample = {
+        "instances": len({r.instance_id for r in truth}),
+        "pairs": len(truth),
+        "wrong": sum(r.label for r in truth),
+    }  # reported with every decision, inconclusive ones above all (Hypotheses)
+    write_summary(run_dir, {**decisions, **sample, "comparisons": summary})
     return run_dir
 
 

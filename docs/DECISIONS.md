@@ -449,4 +449,9 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - **The runs behind the scores must be committed.** `git_sha` leaves `runs/` out of its check, so `final.py` also refuses when the combiner run, the router's run, an evidence run or a replayed run is untracked or changed (`final.evidence`, `final.uncommitted`).
   - **Labels after predictions everywhere.** `run_eval` read the labels before predicting (kept in memory only, never seen by a verifier). It now predicts from `pair_rows` first and reads labels afterwards, for dev evals as well.
   - **The pair list depends on the code version.** Only code with D-058 writes `held_out_pairs.csv`, and writing it later would mean opening the label table. The held-out labelling machine must run a bundle of `m7-final` or later; this is in STATUS for the launch.
-- Minor findings left for later: no top-level sample size in the final summary, Platt not yet in the pre-registration log, two weak tests, the run-once guard sees this machine only (the final run happens here, after every run is synced), and stages 1-2 rescored from the gitignored container cache (check the cache before the run).
+- Minor findings, taken in afterwards:
+  - The final summary has the sample size (instances, pairs, wrong) next to the decisions.
+  - Platt is in the pre-registration's deviations log (2026-12-18), not only in D-057.
+  - Tests: H2's decision is checked; every system is a registered verifier with a fitted model; `config/final.yaml` keeps the metric settings of `config/eval_dev_all.yaml`.
+  - The run-once guard reads an empty `config.yaml` as no final run. It still sees this machine's `runs/` only: kept, with a `shortcut:` comment, because the final run happens on the laptop after every run is synced.
+  - Stages 1-2 rescore from the container cache: a container run missing from it stops the final run after scoring, before the run exists and before any label is read (`final.container_misses`). Copy `runs/cache` from the machines first.

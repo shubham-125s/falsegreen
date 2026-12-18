@@ -4,13 +4,14 @@ import json
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import yaml
 
 from assay.eval import final
-from assay.eval.verifiers import Pair, Prediction, Verifier
+from assay.eval.verifiers import REGISTRY, Pair, Prediction, Verifier
 from tests.test_eval_run import CFG, LABELS, load_pair, write_labels
 
 WRONG = {("sympy__sympy-1", "s1"), ("pytest-dev__pytest-3", "s1")}
@@ -71,9 +72,13 @@ def test_scores_every_system_and_decides_the_hypotheses(
     summary = json.loads((out / "summary.json").read_text("utf-8"))
     # stages12 is as blind as b0 and stages123 perfect: H1 cannot hold; H3 at a quarter of B1's cost
     assert summary["h1"] == "refuted"
+    assert summary["h2"] == "supported"  # stages123 flags both wrong patches, stages12 neither
     assert summary["h3"] == "supported"
     assert summary["comparisons"]["b1"]["cost_share"] == pytest.approx(0.25)
-    assert set(summary) == {"h1", "h2", "h3", "comparisons"}
+    assert {k: summary[k] for k in ("instances", "pairs", "wrong")} == {
+        "instances": 4, "pairs": 8, "wrong": 2,
+    }  # fmt: skip
+    assert set(summary) == {"h1", "h2", "h3", "instances", "pairs", "wrong", "comparisons"}
     for name in fakes():
         assert (out / "systems" / name / "report" / "report.md").exists()
     assert "on test" in (out / "report" / "comparisons.md").read_text("utf-8")
@@ -124,9 +129,42 @@ def test_a_crash_while_scoring_leaves_no_final_run_and_reads_no_label(
     assert not (tmp_path / "runs").exists()  # the test split is not used up: run again later
 
 
-def test_every_system_has_a_verifier() -> None:
+def test_every_system_is_a_registered_verifier_or_model() -> None:
     made = final.systems(Path("config/verifier_stages.yaml"))
     assert {"b0", "b1", *[s for g in final.GROUPS.values() for s in g]} <= set(made)
+    assert set(made) <= set(REGISTRY)  # same names as the dev evals
+    cfg = yaml.safe_load(Path("config/verifier_stages.yaml").read_text("utf-8"))
+    assert set(final.STAGE_VARIANTS) <= set(cfg["variants"])  # each has a fitted model
+
+
+def test_the_final_config_keeps_the_dev_metric_settings() -> None:
+    def load(name: str) -> dict[str, Any]:
+        cfg: dict[str, Any] = yaml.safe_load(Path(f"config/{name}.yaml").read_text("utf-8"))
+        return cfg
+
+    final_cfg, dev = load("final"), load("eval_dev_all")
+    assert final_cfg.pop("models") == "config/verifier_test.yaml"
+    dev.pop("labels")  # the final run's labels are fixed in final.py
+    assert final_cfg == dev
+
+
+def test_a_container_run_missing_from_the_cache_stops_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Missed(Fake):
+        def __init__(self) -> None:
+            super().__init__("stages12", perfect=False)
+            self.context = SimpleNamespace(sandbox=SimpleNamespace(misses=1))
+
+    with pytest.raises(SystemExit, match="stages12"):
+        run(tmp_path, monkeypatch, {**fakes(), "stages12": Missed})
+    assert not (tmp_path / "runs").exists()
+
+
+def test_an_empty_config_is_not_a_final_run(tmp_path: Path) -> None:
+    (tmp_path / "r1").mkdir()
+    (tmp_path / "r1" / "config.yaml").write_text("", "utf-8")
+    assert final.earlier_final(tmp_path) is None
 
 
 @pytest.mark.parametrize(
