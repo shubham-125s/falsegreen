@@ -1,0 +1,7 @@
+instance_id,repo,submitter,group_size,e_mode,status,label,broken,official_agree,seconds,reason
+sympy__sympy-13480,sympy/sympy,20240728_sweagent_gpt4o,69,official,labelled,0,,True,22.29162753300011,
+sympy__sympy-13480,sympy/sympy,20250802_mini-v1.0.0_claude-4-opus-20250514,1,official,labelled,0,,True,22.572655652000094,
+sympy__sympy-13480,sympy/sympy,20250822_mini-v1.9.1_glm-4.5,1,official,labelled,0,,True,22.61928279699987,
+sympy__sympy-13551,sympy/sympy,20250514_aime_coder,1,extended,labelled,0,,True,1438.7794272749998,
+sympy__sympy-13551,sympy/sympy,20250716_openhands_kimi_k2,1,extended,labelled,0,,True,1449.3344670770002,
+sympy__sympy-13551,sympy/sympy,20251103_SalesforceAIResearch_SAGE_OpenHands,1,extended,labelled,0,,True,1449.2559982399998,
