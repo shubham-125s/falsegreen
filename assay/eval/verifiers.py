@@ -118,9 +118,14 @@ class Gaps(BaseModel):
 NO_GAPS = Gaps()
 
 
+# Failures that say nothing about the pair: the pre-registered rule needs one rerun first.
+PASSING = ("Throttling", "ConnectionClosed", "EndpointConnection", "Expired")
+
+
 def pairs_without_evidence(stage_runs: Iterable[Path]) -> frozenset[tuple[str, str]]:
     """The pairs these runs recorded without a result. Scoring stops on any other missing
-    result, so a run that was forgotten or stopped by the budget cannot pass as a gap."""
+    result, so a run that was forgotten, stopped by the budget or not rerun cannot pass as a gap.
+    `NoCredentials` stays a gap: machines without model access record it for a missing reply."""
     out = set()
     for run in stage_runs:
         for line in (run / "outputs" / "stages.jsonl").read_text("utf-8").splitlines():
@@ -128,6 +133,8 @@ def pairs_without_evidence(stage_runs: Iterable[Path]) -> frozenset[tuple[str, s
             if r["stages"] is None:
                 if "call not sent" in r["reason"]:  # BudgetExceeded
                     raise ValueError(f"{run}: a model call was never sent; finish the run first")
+                if any(p in r["reason"] for p in PASSING):
+                    raise ValueError(f"{run}: {r['instance_id']} failed in passing; rerun first")
                 out.add((r["instance_id"], r["submitter"]))
     return frozenset(out)
 

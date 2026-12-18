@@ -102,6 +102,26 @@ def test_a_call_that_was_never_sent_is_not_a_gap(tmp_path: Path) -> None:
         pairs_without_evidence([run])
 
 
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "Bedrock call failed: ThrottlingException: Too many requests",
+        "Bedrock call failed: ConnectionClosedError: Connection was closed",
+        "Bedrock call failed: EndpointConnectionError: Could not connect",
+        "Bedrock call failed: ClientError: An error occurred (ExpiredTokenException)",
+    ],
+)
+def test_a_passing_failure_is_not_a_gap_until_rerun(tmp_path: Path, reason: str) -> None:
+    run = stage_run(tmp_path / "a", {"s": None}, reason)
+    with pytest.raises(ValueError, match="rerun"):
+        pairs_without_evidence([run])
+
+
+def test_a_failure_of_the_reply_itself_is_a_gap(tmp_path: Path) -> None:
+    run = stage_run(tmp_path / "a", {"s": None}, "no structured output: stop_reason=max_tokens")
+    assert pairs_without_evidence([run]) == {("i", "s")}
+
+
 def test_a_pair_with_a_gap_is_left_out_of_the_fit_but_an_unknown_one_is_an_error(
     tmp_path: Path,
 ) -> None:
