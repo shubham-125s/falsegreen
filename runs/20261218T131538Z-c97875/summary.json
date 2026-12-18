@@ -1,0 +1,12 @@
+{
+  "instances": 78,
+  "pairs": 223,
+  "verdicts": {
+    "reject": 0,
+    "review": 223,
+    "trust": 0
+  },
+  "verifier": "stages12_issue",
+  "without_evidence": 3,
+  "wrong": 9
+}
