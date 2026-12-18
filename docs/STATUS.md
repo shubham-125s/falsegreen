@@ -87,7 +87,8 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 ## Next session should start with
 1. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
 2. Open the session in `falsegreen/falsegreen`. All work is on `main`, local only; push `main` or keep the laptop's copy safe.
-3. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
-4. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
+3. The held-out labelling machine must run a bundle of `m7-final` or later: only that code writes `data/labels/held_out_pairs.csv`, which the test stage runs read (D-058, D-059).
+4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
+5. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
 
 Working agreements: the human delegated full control (D-019); commit after each green step with a Conventional Commit subject **and** a description body, with no AI/Claude attribution lines; never raise `config/budget.yaml`; ask before anything that costs money (for example EC2).

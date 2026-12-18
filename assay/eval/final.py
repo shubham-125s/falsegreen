@@ -16,6 +16,7 @@ runs/<id>/report/comparisons.md; summary.json holds the three decisions.
 from __future__ import annotations
 
 import argparse
+import subprocess
 from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
@@ -26,11 +27,19 @@ import yaml
 from assay.eval import verifiers as v
 from assay.eval.compare import comparison
 from assay.eval.report import write_report
-from assay.eval.run import PairLoader, dev_pair_loader, run_eval
+from assay.eval.run import (
+    PairLoader,
+    dev_pair_loader,
+    labelled_rows,
+    pair_rows,
+    predict_all,
+    write_eval,
+)
 from assay.runs import git_sha, new_run, write_summary
 
 HYPOTHESES = ("h1", "h2", "h3")
 LABELS = Path("data/labels/held_out.csv")  # written by assay.data.held_out_labels only
+PAIRS = Path("data/labels/held_out_pairs.csv")  # the same pairs, without labels (D-058)
 
 # baseline -> systems compared with it; the pairs of compare.HYPOTHESES are primary
 GROUPS = {
@@ -61,24 +70,57 @@ def earlier_final(root: Path) -> Path | None:
     return None
 
 
+def evidence(models: Path, router: Path = Path("config/router.yaml")) -> list[str]:
+    """Every run the scores come from: models, thresholds, evidence and what it replays."""
+    cfg = yaml.safe_load(models.read_text("utf-8"))
+    replayed = [r for runs in cfg.get("replayed_runs", {}).values() for r in runs]
+    run = yaml.safe_load(router.read_text("utf-8"))["run"]
+    return sorted({cfg["combiner_run"], run, *cfg["evidence_runs"].values(), *replayed})
+
+
+def uncommitted(paths: Sequence[str]) -> list[str]:
+    """Paths that git does not track, or that differ from the commit (hard rule 2)."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+    return [
+        p for p in paths if not git("ls-files", "--", p) or git("status", "--porcelain", "--", p)
+    ]
+
+
 def run_final(
     cfg: dict[str, Any],
     make: dict[str, Callable[[], v.Verifier]],
     load_pair: PairLoader,
+    runs: Sequence[str],
     labels: Path = LABELS,
+    pairs: Path = PAIRS,
     root: Path = Path("runs"),
 ) -> Path:
+    """`runs`: the committed runs the scores come from (`evidence`)."""
     sha = git_sha()
     if sha.endswith("-dirty") or sha == "no-commit":
         raise SystemExit("commit everything first: the final run records the commit (Metrics)")
     if (done := earlier_final(root)) is not None:
         raise SystemExit(f"the test split is run once (D-015); it already ran in {done}")
+    if missing := uncommitted(runs):
+        raise SystemExit(f"commit the runs the scores come from first: {missing}")
+    # Every score before the run exists: a failure here leaves no final run and reads no label.
+    rows = pair_rows(pairs)
+    order = ["b0", "b1", *[s for group in GROUPS.values() for s in group]]
+    scored = {n: predict_all(make[n](), rows, load_pair, root / "ledger.jsonl") for n in order}
+    truth = labelled_rows(labels)
+    if [(r.instance_id, r.submitter) for r in truth] != [
+        (r.instance_id, r.submitter) for r in rows
+    ]:
+        raise SystemExit(f"{labels} and {pairs} do not list the same labelled pairs")
     cfg = {**cfg, "split": "test", "labels": labels.as_posix(), "m7_final": True}
     run_dir = new_run(cfg, cfg["seed"], root)
     names: dict[Path, str] = {}
-    for name in ["b0", "b1", *[s for group in GROUPS.values() for s in group]]:
+    for name in order:
         sub = run_dir / "systems" / name
-        run_eval(cfg, make[name](), labels, load_pair, sub, root / "ledger.jsonl")
+        write_eval(sub, name, scored[name], truth)
         write_report(sub, cfg, name)
         names[sub] = name
     texts: list[str] = []
@@ -100,7 +142,8 @@ def main(argv: Sequence[str] | None = None) -> Path:
     ap.add_argument("--config", default="config/final.yaml")
     cfg = yaml.safe_load(Path(ap.parse_args(argv).config).read_text("utf-8"))
     loader = dev_pair_loader(Path(cfg["dataset"]), Path(cfg["experiments"]))
-    run_dir = run_final(cfg, systems(Path(cfg["models"])), loader)
+    models = Path(cfg["models"])
+    run_dir = run_final(cfg, systems(models), loader, evidence(models))
     print(run_dir)
     return run_dir
 

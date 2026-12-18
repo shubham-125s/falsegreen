@@ -85,6 +85,60 @@ def _ledger_costs(path: Path) -> list[float]:
     return [LedgerEntry.model_validate_json(ln).cost_usd for ln in lines if ln.strip()]
 
 
+Scored = tuple[Prediction, float, float]  # prediction, dollars, seconds
+
+
+def predict_all(
+    verifier: Verifier,
+    pairs: Sequence[PairRow],
+    load_pair: PairLoader,
+    ledger: Path = Path("runs/ledger.jsonl"),
+    clock: Callable[[], float] = time.perf_counter,
+) -> list[Scored]:
+    """Every prediction, from the pairs alone: no label is read here."""
+    out: list[Scored] = []
+    for r in pairs:
+        pair = load_pair(r.instance_id, r.repo, r.submitter)
+        before, start = len(_ledger_costs(ledger)), clock()
+        p = verifier.predict(pair)
+        # to 0.1 s, so that timer noise does not make two runs of the same verifier differ
+        seconds = round(clock() - start + p.replayed_seconds, 1)
+        out.append((p, sum(_ledger_costs(ledger)[before:]) + p.replayed_dollars, seconds))
+    return out
+
+
+def write_eval(
+    run_dir: Path, name: str, scored: Sequence[Scored], rows: Sequence[LabelRow]
+) -> None:
+    """Predictions, then the labels joined to them, then the summary."""
+    if [(p.instance_id, p.submitter) for p, _, _ in scored] != [
+        (r.instance_id, r.submitter) for r in rows
+    ]:
+        raise ValueError("the labelled pairs are not the pairs that were predicted")
+    out = run_dir / "outputs"
+    out.mkdir(parents=True, exist_ok=True)
+    _write(
+        out / "predictions.csv",
+        ["instance_id", "submitter", "p_wrong", "verdict", "dollars", "seconds"],
+        [[p.instance_id, p.submitter, repr(p.p_wrong), p.verdict, repr(float(usd)), repr(secs)]
+         for p, usd, secs in scored],
+    )  # fmt: skip
+    _write(
+        out / "labels.csv",
+        ["instance_id", "repo", "submitter", "label"],
+        [[r.instance_id, r.repo, r.submitter, r.label] for r in rows],
+    )
+    verdicts = Counter(p.verdict for p, _, _ in scored)
+    write_summary(run_dir, {
+        "verifier": name,
+        "instances": len({r.instance_id for r in rows}),
+        "pairs": len(rows),
+        "wrong": sum(r.label for r in rows),
+        "verdicts": {v: verdicts[v] for v in ("trust", "review", "reject")},
+        "without_evidence": sum(p.no_evidence for p, _, _ in scored),
+    })  # fmt: skip
+
+
 def run_eval(
     cfg: dict[str, Any],
     verifier: Verifier,
@@ -94,39 +148,9 @@ def run_eval(
     ledger: Path = Path("runs/ledger.jsonl"),
     clock: Callable[[], float] = time.perf_counter,
 ) -> None:
-    rows = labelled_rows(labels_csv)
-    preds: list[Prediction] = []
-    costs: list[tuple[float, float]] = []  # dollars, seconds
-    for r in rows:
-        pair = load_pair(r.instance_id, r.repo, r.submitter)
-        before, start = len(_ledger_costs(ledger)), clock()
-        p = verifier.predict(pair)
-        # to 0.1 s, so that timer noise does not make two runs of the same verifier differ
-        seconds = round(clock() - start + p.replayed_seconds, 1)
-        costs.append((sum(_ledger_costs(ledger)[before:]) + p.replayed_dollars, seconds))
-        preds.append(p)
-    out = run_dir / "outputs"
-    out.mkdir(parents=True, exist_ok=True)
-    _write(
-        out / "predictions.csv",
-        ["instance_id", "submitter", "p_wrong", "verdict", "dollars", "seconds"],
-        [[p.instance_id, p.submitter, repr(p.p_wrong), p.verdict, repr(float(usd)), repr(secs)]
-         for p, (usd, secs) in zip(preds, costs, strict=True)],
-    )  # fmt: skip
-    _write(  # labels joined only now, after every prediction exists
-        out / "labels.csv",
-        ["instance_id", "repo", "submitter", "label"],
-        [[r.instance_id, r.repo, r.submitter, r.label] for r in rows],
-    )
-    verdicts = Counter(p.verdict for p in preds)
-    write_summary(run_dir, {
-        "verifier": verifier.name,
-        "instances": len({r.instance_id for r in rows}),
-        "pairs": len(rows),
-        "wrong": sum(r.label for r in rows),
-        "verdicts": {v: verdicts[v] for v in ("trust", "review", "reject")},
-        "without_evidence": sum(p.no_evidence for p in preds),
-    })  # fmt: skip
+    # labels are read only after every prediction exists (hard rule 1)
+    scored = predict_all(verifier, pair_rows(labels_csv), load_pair, ledger, clock)
+    write_eval(run_dir, verifier.name, scored, labelled_rows(labels_csv))
 
 
 def dev_pair_loader(dataset: Path, experiments: Path) -> PairLoader:
