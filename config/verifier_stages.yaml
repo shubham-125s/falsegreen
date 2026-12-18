@@ -1,15 +1,20 @@
-# The stage verifiers of assay/eval/verifiers.py.
-stages: config/stages_dev.yaml
-diff: config/diff_dev.yaml
-judge: config/judge_stage5.yaml
-b1: config/judge_b1.yaml
-combiner_run: runs/20261216T165221Z-61d410  # written by assay.eval.fit_combiner
+# The stage verifiers of assay/eval/verifiers.py. Since the refit: old and new dev together
+# (pre-registration, 2026-12-16 and 2026-12-17). M4 to M6 used the models and runs of old dev
+# only; their values are in git history and in each run's config.yaml.
+stages: config/stages_dev_all.yaml
+diff: config/diff_dev_all.yaml
+judge: config/judge_stage5_all.yaml
+b1: config/judge_b1_all.yaml
+combiner_run: runs/20261218T123304Z-4e48eb  # written by assay.eval.fit_combiner
+escalated: judge_cal  # the cascade's escalated pairs: the judge's recalibrated P(wrong)
 evidence_runs:       # per stage, its committed run: pairs it has no result for are scored by rule
-  static: runs/20261216T012116Z-804f71
-  suite: runs/20261216T012116Z-804f71
-  diff: runs/20261216T124555Z-e8c2cc
-  judge: runs/20261216T164435Z-858382
-  b1: runs/20261216T164412Z-13de13
+  static: runs/20261218T115925Z-e50dc0
+  suite: runs/20261218T115925Z-e50dc0
+  diff: runs/20261218T120222Z-0014b3
+  judge: runs/20261218T120227Z-b1f2fc
+  b1: runs/20261218T120403Z-8c502f
+replayed_runs:       # committed runs that an evidence run replays: their gaps stay gaps (D-050)
+  diff: [runs/20261218T092604Z-62dd5a]
 variants:
   stages12: [static, suite]
   stage1: [static]
@@ -19,4 +24,5 @@ variants:
   stages12_consensus: [static, suite, diff.consensus]
   stages12_issue: [static, suite, diff.issue]
   stage3: [diff]
-  stages12_judge: [static, suite, judge]        # M6: what the cascade uses for escalated pairs
+  stages12_judge: [static, suite, judge]        # M6's model for escalated pairs, now an ablation
+  judge_cal: [judge]                            # stages 1-2 run first for the judge's evidence
