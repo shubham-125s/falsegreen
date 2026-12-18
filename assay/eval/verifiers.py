@@ -379,8 +379,8 @@ def b1(config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
     return JudgeVerifier("b1", [judge], StageContext(), load_gaps(cfg, ["b1"]))
 
 
-def stage5() -> Verifier:
-    v = stages_verifier("stages12_judge")
+def stage5(config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
+    v = stages_verifier("stages12_judge", config)
     return JudgeVerifier("stage5", v.stages, v.context, v.gaps)
 
 

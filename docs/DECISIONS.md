@@ -427,3 +427,10 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - `.gitattributes` marks `*held_out*.csv` as `-diff`, so `git diff`, `show` and `log -p` never print a held-out label table.
   - The dev labelling job refuses the output name `held_out`.
   - The relabel config says that its rows go into `dev_all.csv` by hand.
+
+## D-057 The final run and its calibration
+- Date: 2026-12-18. Before any test label or test stage result exists.
+- Calibration: **Platt**, the human's choice (isotonic was the alternative; with 9 wrong pairs in dev it would overfit). The models already are Platt scaling: every combiner is an L2 logistic regression fitted on dev, and `judge_cal` recalibrates the judge's log-odds with one slope and one intercept. So no further calibration step is added; B1 stays uncalibrated, as pre-registered.
+- `assay/eval/final.py` (config `config/final.yaml`): the single M7 run. It refuses uncommitted changes and any earlier final run (a run whose config has `m7_final: true`). It scores b0, b1, the cascade and every ablation on the held-out labels, each from the committed test stage runs that `config/verifier_test.yaml` will name (written once those runs exist; same models and router as dev). Scoring replays at `max_usd 0`, so the run itself pays for no model call.
+- Comparisons: against b0 (stages12, which decides H1; stage 1, 2, 3 alone), against stages12 (stages123, which decides H2; each stage-3 signal), against b1 (the cascade, which decides H3; judge_cal, stage 5, stages12_judge). The rule of `assay/eval/bootstrap.py` decides; `summary.json` holds `h1`, `h2`, `h3`.
+- `compare.py`'s table is now a function shared with the final run; the dev command is unchanged. Eval reports name their split.
