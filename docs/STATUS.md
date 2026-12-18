@@ -57,9 +57,10 @@
   - Code: log counts, signal B's rule, `judge_cal` for the cascade's escalated pairs, replays that keep their committed run's gaps.
   - Data: `data/labels/dev_all.csv` (223 labelled, 9 wrong); all stages replayed on it, identical to the committed runs (stages 1-2 up to 8.9e-16).
   - Fit `runs/20261218T123304Z-4e48eb`, thresholds `runs/20261218T125039Z-0fdc48` in `config/router.yaml`: 79 of 223 pairs escalated, 8 of 9 wrong; 39.7% of B1's cost. Cascade on dev `runs/20261218T125054Z-67f4d9`: 3 trust, 192 review, 28 reject, no wrong patch trusted.
+  - M5 ablation on `dev_all` (D-052), comparison `runs/20261218T132031Z-f3699f`: no stage 3 variant beats stages 1-2 on dev; `stages123` -0.058 [-0.260, +0.049]; stage 3 alone ranks wrong patches below correct ones (ROC-AUC 0.275). The H2 rule on dev reads "refuted" (development only).
   - Fold seeds `runs/20261218T124323Z-ff65bc`: the fold seed moves dev PR-AUC of `stages12` between 0.21 and 0.49 (0.23 to 0.49 for the fits on all 223 pairs); leaving out django-15732's 3 pairs has no direction.
 - M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
-- Not done for M7 yet: the M5 ablation on `dev_all` (D-051); the review's hardening items (D-051, "Open after the review"); relabelling sympy-13480 and sympy-13551 on a quiet machine, then the refit again by the same commands (D-051); the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
+- Not done for M7 yet: the review's hardening items (D-051, "Open after the review"); relabelling sympy-13480 and sympy-13551 on a quiet machine, then the refit again by the same commands (D-051); the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
 
 ## Blocked / questions for the human
 - None open. The paid steps still ahead (relabelling two sympy instances, test labels and stages, about $26 to $27 of Kimi plus machine time) each need approval.
@@ -82,7 +83,7 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Run the M5 ablation on `dev_all` (no model calls), and fix the review's open items (D-051).
+1. Fix the review's open items (D-051), on branch `m7-ablation` or a new one; merge `m7-ablation` (D-052) first.
 2. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
 3. Open the session in `falsegreen/falsegreen`. `m7-refit` is merged into `main`, local only; push `main` or keep the laptop's copy safe.
 4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.

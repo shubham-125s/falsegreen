@@ -87,7 +87,9 @@ def compare(
 
 def main(argv: Sequence[str]) -> Path:
     base, *others = map(Path, argv)
-    cfg = yaml.safe_load(Path("config/eval_dev.yaml").read_text("utf-8"))
+    # the baseline eval's own settings and labels, so the comparison records what it compared
+    cfg = yaml.safe_load((base / "config.yaml").read_text("utf-8"))
+    cfg.pop("verifier")
     names = {
         r: yaml.safe_load((r / "config.yaml").read_text("utf-8"))["verifier"]
         for r in (base, *others)

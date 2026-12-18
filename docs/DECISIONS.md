@@ -381,3 +381,23 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - **Independent review** (reviewer subagent, read-only): nothing blocking, no leakage, $0 spent, every figure it checked matches a committed run. Its corrections are in this entry (the runs marked `-dirty`; test figures do depend on the fold seed, through the penalty and the thresholds).
 - **Open after the review:** the M5 ablation repeated on `dev_all` (pre-registration, 2026-12-16), with the count of pairs scored by the rule, has not run (`stages123`, `stages12_*`, `stage3`, `stages12_judge`). `load_gaps` merges `replayed_runs` over the stages of a verifier, so a recorded gap of one stage could excuse a call never sent in another (harmless today: only `diff` has one). `config/router.yaml` does not record the variant it was fitted for, so a change of `escalated` would use the wrong thresholds without notice. Tests to add: signal B with an unstable base result, `load_gaps` with `replayed_runs`, `fit_router` and `cascade()` reading `escalated`, fold seeds that change the scores; `tests/test_combine.py` should go back to `== set(REGISTRY)`.
 - **Open:** sympy-13480 and sympy-13551 are not yet labelled again. When they are, their new rows replace the old ones in `dev_all.csv`, and the fit, the dev evals and the thresholds are run again by the same commands (no model calls).
+
+## D-052 The M5 ablation on old and new dev
+- As pre-registered (2026-12-16: "repeated on the larger dev set"): the stage 3 variants and `stages12_judge` scored on `data/labels/dev_all.csv` (223 pairs, 9 wrong) with the refit's models (`runs/20261218T123304Z-4e48eb`), compared with `stages12` (`runs/20261218T124726Z-6fcceb`) in `runs/20261218T132031Z-f3699f`. All replies replayed: 1983 cached ledger entries, $0.00. The evals ran on `e9b53c4` and the comparison on `38f54b0`, all clean.
+- **Systems:** `stages123` `runs/20261218T130943Z-11cdd7`, `stages12_change` `runs/20261218T131211Z-458055`, `stages12_consensus` `runs/20261218T131341Z-256274`, `stages12_issue` `runs/20261218T131538Z-c97875`, `stage3` `runs/20261218T131730Z-893ca4`, `stages12_judge` `runs/20261218T131820Z-422197`.
+- **Pairs scored by the rule:** 3 in every stage 3 variant (django-15732, D-050), 0 in `stages12` and `stages12_judge`.
+
+  | system | PR-AUC | difference from stages 1-2 | recall at 10% false alarms (95%) | model dollars per verdict (95%) |
+  |---|---|---|---|---|
+  | Stages 1-2 | 0.437 | | 0.778 [0.397, 1.000] | 0 |
+  | **Stages 1-3 (primary)** | 0.379 [0.037, 1.000] | -0.058 [-0.260, +0.049] | 0.556 [0.143, 1.000] | 0.068 [0.062, 0.073] |
+  | + A, change | 0.424 [0.123, 0.853] | -0.013 [-0.143, +0.131] | 0.556 [0.143, 1.000] | 0.034 [0.031, 0.036] |
+  | + B, consensus | 0.421 [0.109, 0.875] | -0.016 [-0.092, +0.050] | 0.667 [0.267, 1.000] | 0.068 [0.062, 0.073] |
+  | + C, issue checks | 0.391 [0.086, 0.838] | -0.046 [-0.141, +0.022] | 0.556 [0.167, 1.000] | 0.034 [0.031, 0.038] |
+  | Stage 3 alone | 0.029 [0.011, 0.063] | -0.408 [-0.859, -0.103] | 0.000 | 0.068 [0.062, 0.073] |
+  | + judge (`stages12_judge`) | 0.435 [0.091, 0.779] | -0.002 [-0.244, +0.132] | 0.667 [0.167, 1.000] | 0.015 [0.014, 0.017] |
+
+  Intervals 98.33% for the primary system's PR-AUC and its difference, 95% elsewhere (ablations are exploratory).
+- **Reading on dev:** the H2 rule applied to dev reads "refuted" (the upper bound +0.049 is below the margin of 0.05); on the 149 old dev pairs it read "inconclusive" (D-039). Development only: H2 is decided on the test run. No stage 3 variant improves on stages 1-2 by its point estimate. Stage 3 alone ranks wrong patches below correct ones (ROC-AUC 0.275 [0.168, 0.411], PR-AUC under the share of wrong pairs, 0.040). On old dev it was near chance (PR-AUC 0.044, D-039); what changed it (signal B's rule, the new data or the refit's choice of penalty, 300 in every fold) is not known, and was not looked into further, to keep the test run free of choices made on it.
+- **Nothing changes:** the primary systems and their rules stay as pre-registered.
+- **Code** (`38f54b0`): `assay.eval.compare` takes its settings and labels from the baseline eval instead of `config/eval_dev.yaml`, so this comparison records `dev_all.csv`. Earlier baselines have the same settings, so earlier comparisons are unchanged.
