@@ -61,7 +61,9 @@
   - Fold seeds `runs/20261218T124323Z-ff65bc`: the fold seed moves dev PR-AUC of `stages12` between 0.21 and 0.49 (0.23 to 0.49 for the fits on all 223 pairs); leaving out django-15732's 3 pairs has no direction.
 - M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
 - Hardening after the review (D-053): gaps per stage, the router names its escalated variant (refitted, same thresholds, `runs/20261218T150940Z-dbc8dd`, D-054), missing tests added; reviewed, nothing blocking.
-- Not done for M7 yet: relabelling sympy-13480 and sympy-13551 on a quiet machine, then the refit again by the same commands (D-051); the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
+- Relabelling of sympy-13480 and sympy-13551 done (D-055): all 6 labels stay 0, the refit is unchanged (combiner refitted byte-identically).
+- Built, not yet run: the blind held-out labelling job (D-056), the test stage configs with a label-free pair list (D-058), the final run `assay/eval/final.py` with Platt calibration (D-057), each reviewed (D-059). Branches `m7-relabel` → `m7-test-labels` → `m7-final` → `m7-relabel-refit`, not merged.
+- Not done for M7 yet: labels for the held-out set (paid, EC2), stages and judges on it (paid, about $21 of the $31 left), `config/verifier_test.yaml`, the one M7 run.
 
 ## Blocked / questions for the human
 - None open. The paid steps still ahead (relabelling two sympy instances, test labels and stages, about $26 to $27 of Kimi plus machine time) each need approval.
@@ -85,7 +87,7 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
+1. Merge the M7 branches into `main` in order. Then ask for the paid steps: labels for the held-out set on EC2 (one container at a time), then stages 1-3 and both judges on it, then `config/verifier_test.yaml` and the M7 run.
 2. Open the session in `falsegreen/falsegreen`. All work is on `main`, local only; push `main` or keep the laptop's copy safe.
 3. The held-out labelling machine must run a bundle of `m7-final` or later: only that code writes `data/labels/held_out_pairs.csv`, which the test stage runs read (D-058, D-059).
 4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
