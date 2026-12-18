@@ -342,12 +342,15 @@ def test_signal_b_can_ignore_votes_that_equal_the_unfixed_code_on_issue_checks()
 
 
 def unstable(result: Result, seed: int) -> Result:
-    """The output "~" changes with the hash seed, so the probe has no stable result there."""
-    return (result[0], f"~{seed}") if result[1] == "~" else result
+    """The output "~" changes with the hash seed: FAIL under seed 0, something else under 1."""
+    if result[1] != "~":
+        return result
+    return FAIL if seed == 0 else ("ok", "~1")
 
 
 def test_signal_b_keeps_every_vote_where_the_unfixed_code_has_no_stable_result() -> None:
-    # D-051: with no base result to compare with, no vote equals it
+    # D-051: with no base result to compare with, no vote equals it, not even the 3 votes that
+    # equal what base printed under one of the two seeds
     unfixed = row(FAIL, OK, out("1"), out("new"))
     base = row(("ok", "~"), OK, out("1"), out("old"))
     table = {"base": base, "me": GOOD, "p1": unfixed, "p2": unfixed, "p3": unfixed}
