@@ -1,0 +1,14 @@
+cache: .cache/relabel
+cpus: '2'
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+docker: docker
+instances:
+- sympy__sympy-13480
+- sympy__sympy-13551
+k_candidates: 3
+memory: 2g
+output: dev_relabel
+reps: 2
+seed: 20261206
+timeout_s: 900
+workers: 1
