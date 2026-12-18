@@ -1,0 +1,18 @@
+{
+  "cache_hits": 420,
+  "cache_misses": 674,
+  "counts": {
+    "no_evidence": 3,
+    "ok": 71
+  },
+  "executed_seconds": 6585.7,
+  "harness": "assay-sandbox-2 --network none --memory=2g --cpus=2 --pids-limit=1024 --cap-drop=ALL --security-opt=no-new-privileges",
+  "instances": {
+    "django/django": 14,
+    "matplotlib/matplotlib": 4,
+    "scikit-learn/scikit-learn": 4,
+    "sphinx-doc/sphinx": 5
+  },
+  "pairs": 74,
+  "workers": 7
+}

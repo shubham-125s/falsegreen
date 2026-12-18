@@ -362,3 +362,9 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 
 - Reading: at the low rate the 58 new test instances hardly make a clear answer more likely. A fixed margin in PR-AUC is also harder to reach when fewer patches are wrong. What they still add is six more repositories. H3 was not simulated.
 - The sample stays as registered: no cut or extension after a new label has been seen.
+
+## D-050 Stage 3 on the new dev instances
+- Model runs: probes `runs/20261217T182435Z-3a569f` and the one rerun `runs/20261217T184735Z-03ffd2`, B1 `runs/20261217T183759Z-3b1dfc`, stage 5 `runs/20261217T184133Z-c401b3` and its rerun `runs/20261217T184851Z-4364b2`. Together $5.42. B1 and stage 5 have a reply for all 74 pairs.
+- **django-15732 has no issue checks:** the call stopped at the token limit twice. Its 3 pairs are without stage 3 evidence in `runs/20261218T092604Z-62dd5a` (container run, 71 of 74 pairs with a result) and are scored by the registered rule.
+- **Voter replacement works:** all 71 pairs got 5 voters that apply. With the old rule 13 pairs would have had fewer, 8 of them fewer than 3, which empties signals B and C (matplotlib 5, sphinx 3). Counted by replaying the cache.
+- **A wasted machine:** the first stage 3 machine ran its 90 minutes without work. The copy of its inputs from the laptop broke off, and the laptop then slept. Machines now fetch their inputs from S3 themselves, so the laptop is needed only to launch them.
