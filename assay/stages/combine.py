@@ -27,13 +27,19 @@ class Logistic(BaseModel):
     scale: dict[str, float]  # 0 for a feature that was constant in training: ignored
     intercept: float
     l2: float
+    log_counts: list[str] = []  # read as log(1 + value); empty in the models of M4 to M6
 
     def prob(self, x: Features) -> float:
+        x = _logged(x, self.log_counts)
         z = self.intercept
         for name, w in self.coef.items():
             if self.scale[name]:
                 z += w * (x[name] - self.mean[name]) / self.scale[name]
         return _sigmoid(z)
+
+
+def _logged(x: Features, log_counts: Sequence[str]) -> Features:
+    return {**x, **{f: math.log1p(x[f]) for f in log_counts if f in x}} if log_counts else x
 
 
 class CrossFit(BaseModel):
@@ -67,10 +73,17 @@ def _solve(a: list[list[float]], b: list[float]) -> list[float]:
     return x
 
 
-def fit(rows: Sequence[Features], y: Sequence[int], names: Sequence[str], l2: float) -> Logistic:
+def fit(
+    rows: Sequence[Features],
+    y: Sequence[int],
+    names: Sequence[str],
+    l2: float,
+    log_counts: Sequence[str] = (),
+) -> Logistic:
     """Newton's method with step halving on the penalised log loss."""
     if not 0 < sum(y) < len(y):
         raise ValueError("training data needs both classes")
+    rows = [_logged(r, log_counts) for r in rows]
     n = len(rows)
     mean = {f: sum(r[f] for r in rows) / n for f in names}
     sd = {f: math.sqrt(sum((r[f] - mean[f]) ** 2 for r in rows) / n) for f in names}
@@ -118,6 +131,7 @@ def fit(rows: Sequence[Features], y: Sequence[int], names: Sequence[str], l2: fl
         scale=scale,
         intercept=w[0],
         l2=l2,
+        log_counts=[f for f in log_counts if f in names],
     )
 
 
@@ -136,6 +150,7 @@ def choose_l2(
     grid: Sequence[float],
     k: int,
     seed: int,
+    log_counts: Sequence[str] = (),
 ) -> float:
     """The strength with the lowest held-out log loss over k folds; a tie takes the stronger."""
     fold_of = folds(groups, k, seed)
@@ -144,7 +159,7 @@ def choose_l2(
         total = 0.0
         for f in range(k):
             train = [i for i, g in enumerate(groups) if fold_of[g] != f]
-            model = fit([rows[i] for i in train], [y[i] for i in train], names, l2)
+            model = fit([rows[i] for i in train], [y[i] for i in train], names, l2, log_counts)
             for i, g in enumerate(groups):
                 if fold_of[g] == f:
                     p = min(max(model.prob(rows[i]), 1e-12), 1 - 1e-12)

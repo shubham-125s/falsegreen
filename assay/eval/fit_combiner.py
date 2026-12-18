@@ -29,18 +29,19 @@ def cross_fit(
     grid: Sequence[float],
     k: int,
     seed: int,
+    log_counts: Sequence[str] = (),
 ) -> CrossFit:
     def tuned(idx: Sequence[int]) -> tuple[list[Features], list[int], float]:
         x, yy, gg = [rows[i] for i in idx], [y[i] for i in idx], [groups[i] for i in idx]
-        return x, yy, choose_l2(x, yy, gg, names, grid, k, seed)
+        return x, yy, choose_l2(x, yy, gg, names, grid, k, seed, log_counts)
 
     fold_of = folds(groups, k, seed)
     models = []
     for f in range(k):
         x, yy, l2 = tuned([i for i, g in enumerate(groups) if fold_of[g] != f])
-        models.append(fit(x, yy, names, l2))
+        models.append(fit(x, yy, names, l2, log_counts))
     x, yy, l2 = tuned(range(len(rows)))
-    return CrossFit(final=fit(x, yy, names, l2), folds=models, fold_of=fold_of)
+    return CrossFit(final=fit(x, yy, names, l2, log_counts), folds=models, fold_of=fold_of)
 
 
 def select_features(
@@ -102,10 +103,15 @@ def main(config_path: Path = Path("config/combiner.yaml")) -> None:
     rows = [x for _, x in fitted]
     y, groups = [r.label for r, _ in fitted], [r.instance_id for r, _ in fitted]
     run_dir = new_run(cfg, cfg["seed"])
+    log_counts = cfg.get("log_counts", [])  # configs of M4 to M6 have none
+    if missing := set(log_counts) - set(rows[0]):
+        raise ValueError(f"log_counts names unknown features: {sorted(missing)}")
     models = {}
     for variant, stages in cfg["variants"].items():
         names = select_features(list(rows[0]), stages, cfg["excluded_features"])
-        models[variant] = cross_fit(rows, y, groups, names, cfg["l2_grid"], cfg["k"], cfg["seed"])
+        models[variant] = cross_fit(
+            rows, y, groups, names, cfg["l2_grid"], cfg["k"], cfg["seed"], log_counts
+        )
     out = run_dir / "outputs"
     dump = {v: m.model_dump() for v, m in models.items()}
     (out / "models.json").write_text(json.dumps(dump, indent=1, sort_keys=True) + "\n", "utf-8")

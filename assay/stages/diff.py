@@ -42,11 +42,14 @@ class DiffStage:
         signals: Sequence[str] = SIGNALS,
         probe_timeout_s: int = 60,
         voters: int = 5,
+        ignore_base_votes: bool = False,
     ) -> None:
         if not signals or not set(signals) <= set(SIGNALS):
             raise ValueError(f"signals must be among {SIGNALS}, got {signals}")
         self.writer, self.peers, self.signals = writer, peers, tuple(signals)
         self.probe_timeout_s, self.voters = probe_timeout_s, voters
+        # signal B, on issue checks, leaves out votes equal to the unfixed code (D-039)
+        self.ignore_base_votes = ignore_base_votes
 
     def run(self, instance: Instance, candidate: Candidate, context: StageContext) -> StageResult:
         sandbox = context.sandbox
@@ -119,7 +122,9 @@ class DiffStage:
             features["change_no_probe"] = float(not unexplained)
         if "consensus" in self.signals:
             differs, dissent = [], []
-            for probe, _, m, votes in rows:
+            for probe, b, m, votes in rows:
+                if self.ignore_base_votes and isinstance(probe, IssueProbe):
+                    votes = [v for v in votes if v != b]
                 if m is None or len(votes) < MIN_VOTES:
                     continue
                 top, count = Counter(votes).most_common(1)[0]

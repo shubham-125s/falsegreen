@@ -147,3 +147,13 @@ def test_the_summary_counts_them(tmp_path: Path) -> None:
     er.run_eval(CFG, V(), write_labels(tmp_path / "l.csv"), load_pair, tmp_path / "run")
     summary = json.loads((tmp_path / "run" / "summary.json").read_text("utf-8"))
     assert summary["without_evidence"] == 8
+
+
+def test_a_replay_keeps_only_the_gaps_its_committed_run_recorded(tmp_path: Path) -> None:
+    # a replay at max_usd 0 cannot send the call that failed before; it may not add a gap
+    first = stage_run(tmp_path / "a", {"s": None}, "no structured output: stop_reason=max_tokens")
+    replay = stage_run(tmp_path / "b", {"s": None, "t": None}, "run budget: $0; call not sent")
+    with pytest.raises(ValueError, match="never sent"):  # t: no recorded gap
+        pairs_without_evidence([replay], recorded=[first])
+    replay = stage_run(tmp_path / "c", {"s": None}, "run budget: $0; call not sent")
+    assert pairs_without_evidence([replay], recorded=[first]) == {("i", "s")}

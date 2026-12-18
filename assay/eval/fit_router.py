@@ -55,7 +55,8 @@ def main(config_path: Path) -> None:
     commit = git_sha()
     keys, _, b1_usd = load_run(Path(cfg["b1"]))
     keys1, first, _ = load_run(Path(cfg["stages12"]))
-    keys2, full, usd = load_run(Path(cfg["stages12_judge"]))
+    # the eval run of the variant escalated pairs get: `escalated` since the refit, M6's key before
+    keys2, full, usd = load_run(Path(cfg.get("escalated") or cfg["stages12_judge"]))
     if not keys == keys1 == keys2:
         raise ValueError("the eval runs do not score the same labelled pairs")
     y = [k[2] for k in keys]

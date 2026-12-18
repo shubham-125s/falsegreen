@@ -1,0 +1,13 @@
+# Old and new dev together, for the refit (pre-registration, 2026-12-16 and 2026-12-17).
+# Replays saved replies (max_usd 0: never pays).
+evidence_from: config/stages_dev_all.yaml
+judge:               # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16 (M6)
+  model: global.moonshotai.kimi-k3.1
+  max_usd: 0          # replay only: a reply that is not saved stops the run
+  effort: low
+  max_tokens: 4000   # thinking included
+  max_chars: 20000   # of the issue, of the patch and of the evidence
+labels: data/labels/dev_all.csv   # read for the list of pairs only; labels are not used
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206

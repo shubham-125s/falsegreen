@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M7, preparation: the new data for M7 (D-038) is labelled for dev; the refit and the test labels are next
-**Last session:** 2026-12-16 to 2026-12-18 on branch `m7-data` (local, not pushed): rules, tooling pilot, 60% cut, new dev labels and all stages on new dev
+**Current milestone:** M7, preparation: the refit on old and new dev is done (D-051); relabelling two sympy instances and the test labels are next
+**Last session:** 2026-12-18 on branch `m7-refit` (local, not pushed, from `main`): the refit on old and new dev, without model calls
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -53,16 +53,21 @@
   - Tooling pilot (D-046, D-047): labels, stages 1-3, B1 and stage 5 on 12 instances; four infrastructure bugs found and fixed.
   - New dev (D-049, D-050): labels `runs/20261217T132235Z-03e719` (`data/labels/dev_2.csv`: 74 labelled, **1 wrong**), stages 1-2 `runs/20261217T150514Z-4da1e5`, stage 3 `runs/20261218T092604Z-62dd5a` (71 of 74), B1 `runs/20261217T183759Z-3b1dfc`, stage 5 `runs/20261217T184133Z-c401b3` with `runs/20261217T184851Z-4364b2`.
   - Power at the lower rate of wrong patches (`runs/20261217T180507Z-ce44a7`): the 58 new test instances hardly raise the chance of a clear answer; "inconclusive" is likely, above all for H2.
+- Refit on old and new dev on `m7-refit` (D-051), $0 of model calls:
+  - Code: log counts, signal B's rule, `judge_cal` for the cascade's escalated pairs, replays that keep their committed run's gaps.
+  - Data: `data/labels/dev_all.csv` (223 labelled, 9 wrong); all stages replayed on it, identical to the committed runs (stages 1-2 up to 8.9e-16).
+  - Fit `runs/20261218T123304Z-4e48eb`, thresholds `runs/20261218T125039Z-0fdc48` in `config/router.yaml`: 79 of 223 pairs escalated, 8 of 9 wrong; 39.7% of B1's cost. Cascade on dev `runs/20261218T125054Z-67f4d9`: 3 trust, 192 review, 28 reject, no wrong patch trusted.
+  - Fold seeds `runs/20261218T124323Z-ff65bc`: the fold seed moves dev PR-AUC of `stages12` between 0.21 and 0.49 (0.23 to 0.49 for the fits on all 223 pairs); leaving out django-15732's 3 pairs has no direction.
 - M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
-- Not done for M7 yet: refit on old and new dev (log counts, recalibrated judge score, signal B rule of D-039; voter replacement on old dev); relabelling sympy-13480 and sympy-13551 on a quiet machine; the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
+- Not done for M7 yet: the M5 ablation on `dev_all` (D-051); the review's hardening items (D-051, "Open after the review"); relabelling sympy-13480 and sympy-13551 on a quiet machine, then the refit again by the same commands (D-051); the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
 
 ## Blocked / questions for the human
 - None open. The paid steps still ahead (relabelling two sympy instances, test labels and stages, about $26 to $27 of Kimi plus machine time) each need approval.
 
 ## Budget
-LLM spend: $19.23 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033), probably slightly too low (D-040). This session: $7.35 (pilot $1.93, new dev $5.42). About $26 to $27 is projected for the test instances, which leaves about $4.
-EC2 this session, Spot `c5.4xlarge` and one `m6i.4xlarge`, estimated from hours and Spot prices, not from the bill: about $4.07 (pilot about $2.47, new dev labels and stages 1-2 about $1.05, a wasted stage 3 machine about $0.42, stage 3 about $0.13).
-AWS resources left by this session: bucket `assay-pilot-d00e982d673e2ab7` (private, no policy, objects expire after 14 days) and security group `assay-m7`; delete both when M7 is done.
+LLM spend: $19.23 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033), probably slightly too low (D-040). Session of 2026-12-18 (refit): $0.00, all replies replayed. Before it: $7.35 (pilot $1.93, new dev $5.42). About $26 to $27 is projected for the test instances, which leaves about $4.
+EC2 in the M7 data session (2026-12-16 to 2026-12-18), Spot `c5.4xlarge` and one `m6i.4xlarge`, estimated from hours and Spot prices, not from the bill: about $4.07 (pilot about $2.47, new dev labels and stages 1-2 about $1.05, a wasted stage 3 machine about $0.42, stage 3 about $0.13).
+AWS resources left by the M7 data session (none by the refit): bucket `assay-pilot-d00e982d673e2ab7` (private, no policy, objects expire after 14 days) and security group `assay-m7`; delete both when M7 is done.
 
 ## Known limitations
 - Labels are a lower bound on "wrong": breakage outside E's directories is not seen.
@@ -72,13 +77,14 @@ AWS resources left by this session: bucket `assay-pilot-d00e982d673e2ab7` (priva
 - From the M2 review (D-021): the cache key uses the image tag, not its digest; `git_sha` marks a run `-dirty` for untracked outputs as well as code edits; no test covers the pilot turning a failed job into an `infra_error` row.
 - From the M3 review (D-023): the labels path is not checked against the test split; `make report` on a run made before `446840b` rewrites that run's report in the newer format.
 - From the M4 review (D-027): a stage without evidence stops the whole eval run, so before M7 fix how such pairs are scored; dev scores pool five fold models, which distorts pooled ROC-AUC and PR-AUC.
+- Dev figures depend on the fold seed: with 9 wrong patches PR-AUC of `stages12` ranges from 0.23 to 0.49 over six seeds (D-051). Test figures depend on it less: through the penalty of the final model and the thresholds, both fixed by the pre-registered seed.
 - New data: wrong patches are rare (1 of 74 on new dev, 5.4% on old dev). One sphinx instance needs the internet (`gold_broken`); patches with stray binary files do not apply. The judge can state false facts (D-047).
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. The refit on old and new dev by the pre-registered rules (code first, no spending): log counts, recalibrated judge score, signal B rule, voter replacement on old dev (6 pairs, container runs from the cache where possible).
-2. Then ask for the paid steps: relabelling the two sympy instances, then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
-3. Open the session in `falsegreen/falsegreen`. Branch `m7-data` is local only; push it or keep the laptop's copy safe.
+1. Run the M5 ablation on `dev_all` (no model calls), and fix the review's open items (D-051).
+2. Ask for the paid steps: relabelling the two sympy instances (then rerun the refit: `fit_combiner config/combiner_all.yaml`, the dev evals with `config/eval_dev_all.yaml`, `fit_router config/router_fit_all.yaml`), then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
+3. Open the session in `falsegreen/falsegreen`. `m7-refit` is merged into `main`, local only; push `main` or keep the laptop's copy safe.
 4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
 5. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
 

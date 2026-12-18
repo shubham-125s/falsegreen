@@ -1,0 +1,10 @@
+# The refit: thresholds of the cascade on old and new dev together, by the rules in
+# docs/PREREGISTRATION.md (2026-12-16, M6 design; escalation rule unchanged, D-045).
+b1: runs/20261218T124704Z-eb9b53
+stages12: runs/20261218T124726Z-6fcceb
+escalated: runs/20261218T124901Z-5bfb77   # judge_cal: the judge's recalibrated P(wrong)
+combiner_run: runs/20261218T123304Z-4e48eb   # the models behind the two stage runs above
+max_cost_share_of_b1: 0.40   # H3 allows 0.50; the rest is room for the test set to differ
+max_false_alarm: 0.10        # t_reject
+max_missed: 0.10             # t_trust
+seed: 20261206

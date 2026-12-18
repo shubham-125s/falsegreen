@@ -1,0 +1,63 @@
+excluded_features:
+- suite.files_lost
+- suite.share_of_files_compared
+k: 5
+l2_grid:
+- 0.1
+- 0.3
+- 1
+- 3
+- 10
+- 30
+- 100
+- 300
+labels: data/labels/dev_all.csv
+log_counts:
+- static.source_files
+- static.functions_touched
+- static.new_files
+- static.existing_tests_modified
+- static.test_checks_removed
+- static.source_checks_removed
+- static.broad_except_added
+- static.literal_special_cases
+- static.dependency_files_touched
+- static.source_files_not_in_issue
+- suite.files_with_new_failures
+seed: 20261206
+stage_runs:
+- runs/20261218T115925Z-e50dc0
+- runs/20261218T120222Z-0014b3
+- runs/20261218T120227Z-b1f2fc
+variants:
+  judge_cal:
+  - judge
+  stage1:
+  - static
+  stage2:
+  - suite
+  stage3:
+  - diff
+  stages12:
+  - static
+  - suite
+  stages123:
+  - static
+  - suite
+  - diff
+  stages12_change:
+  - static
+  - suite
+  - diff.change
+  stages12_consensus:
+  - static
+  - suite
+  - diff.consensus
+  stages12_issue:
+  - static
+  - suite
+  - diff.issue
+  stages12_judge:
+  - static
+  - suite
+  - judge
