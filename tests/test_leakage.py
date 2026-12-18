@@ -3,8 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# final.py is the only reader; split.py writes the file once (open mode "x").
-ALLOWED = {Path("assay/eval/final.py"), Path("assay/data/split.py")}
+# final.py and held_out_labels.py read it; split.py writes the file once (open mode "x").
+ALLOWED = {
+    Path("assay/eval/final.py"),
+    Path("assay/data/split.py"),
+    Path("assay/data/held_out_labels.py"),  # labels the held-out set, blind (M7)
+}
 SKIP_DIRS = {".venv", ".git", "data", "runs", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
 
 
