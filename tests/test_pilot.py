@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import pytest
+
+from assay.data import pilot
 from assay.data.models import Candidate, Gold, Instance
 from assay.data.pilot import label_instance, pick
 from assay.sandbox.docker import RunResult
@@ -129,3 +132,11 @@ def test_gold_timeout_on_e_falls_back_to_the_official_files() -> None:
 
     rows = label_instance(INST, GOLD, [_cand("e1", "CAND_OK")], SlowE(), reps=2, timeout_s=10)
     assert [(r.e_mode, r.status, r.label) for r in rows] == [("official", "labelled", 0)]
+
+
+def test_named_instances_are_labelled_alone_and_must_be_dev_with_a_candidate() -> None:
+    by_repo = {"a/a": ["a-1", "a-2"], "b/b": ["b-1"]}
+    assert pilot.instance_ids(by_repo, {"instances": ["b-1", "a-2"], "seed": 1}) == ["a-2", "b-1"]
+    assert pilot.instance_ids(by_repo, {"seed": 1}) == ["a-1", "a-2", "b-1"]  # all of them
+    with pytest.raises(ValueError, match="x-9"):
+        pilot.instance_ids(by_repo, {"instances": ["x-9"], "seed": 1})

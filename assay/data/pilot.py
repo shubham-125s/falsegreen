@@ -16,6 +16,7 @@ import sys
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import BaseModel
@@ -134,6 +135,17 @@ def label_instance(
     return rows
 
 
+def instance_ids(by_repo: dict[str, list[str]], cfg: dict[str, Any]) -> list[str]:
+    """`instances`: only these (a relabelling); else `n_instances` drawn per repo, or all."""
+    every = sorted(i for v in by_repo.values() for i in v)
+    if named := cfg.get("instances"):
+        if unknown := set(named) - set(every):
+            raise ValueError(f"not dev instances with a plausible candidate: {sorted(unknown)}")
+        return sorted(named)
+    n = cfg.get("n_instances")  # None: every dev instance with a plausible candidate
+    return pick(by_repo, n, cfg["seed"]) if n else every
+
+
 def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     dataset = Path(cfg["dataset"])
@@ -146,8 +158,7 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     for iid in dev:
         if pool[iid]:
             by_repo[insts[iid].repo].append(iid)
-    n = cfg.get("n_instances")  # None: every dev instance with a plausible candidate
-    ids = pick(by_repo, n, cfg["seed"]) if n else sorted(i for v in by_repo.values() for i in v)
+    ids = instance_ids(by_repo, cfg)
 
     run_dir = new_run(cfg, cfg["seed"])
     docker = DockerSandbox.from_config(cfg)
