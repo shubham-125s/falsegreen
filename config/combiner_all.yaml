@@ -1,0 +1,36 @@
+# The refit on old and new dev together (pre-registration, 2026-12-16 and 2026-12-17; D-045).
+# Same fitting as config/combiner.yaml; only the data, the log counts and judge_cal are new.
+stage_runs:
+  - runs/20261218T115925Z-e50dc0   # stages 1-2, replayed from the cache
+  - runs/20261218T120222Z-0014b3   # stage 3: voter replacement and signal B's rule
+  - runs/20261218T120227Z-b1f2fc   # stage 5, replayed from saved replies
+labels: data/labels/dev_all.csv
+seed: 20261206
+k: 5
+l2_grid: [0.1, 0.3, 1, 3, 10, 30, 100, 300]
+log_counts:          # every raw count becomes log(1 + count); logs, shares and yes/no stay
+  - static.source_files
+  - static.functions_touched
+  - static.new_files
+  - static.existing_tests_modified
+  - static.test_checks_removed
+  - static.source_checks_removed
+  - static.broad_except_added
+  - static.literal_special_cases
+  - static.dependency_files_touched
+  - static.source_files_not_in_issue
+  - suite.files_with_new_failures
+variants:            # primary: stages12 (H1), stages123 (H2), the cascade (H3); others are ablations
+  stages12: [static, suite]
+  stage1: [static]
+  stage2: [suite]
+  stages123: [static, suite, diff]              # H2: against stages12
+  stages12_change: [static, suite, diff.change]
+  stages12_consensus: [static, suite, diff.consensus]
+  stages12_issue: [static, suite, diff.issue]
+  stage3: [diff]
+  stages12_judge: [static, suite, judge]        # M6's model for escalated pairs, now an ablation
+  judge_cal: [judge]                            # the cascade's escalated pairs: judge.log_odds only
+excluded_features:   # they measure how fast the machine was, not the patch
+  - suite.files_lost
+  - suite.share_of_files_compared
