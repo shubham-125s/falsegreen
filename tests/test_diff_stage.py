@@ -313,3 +313,25 @@ def test_a_voter_that_does_not_apply_is_replaced_by_the_next() -> None:
     assert f["consensus_no_probe"] == f["issue_no_probe"] == 0.0
     tried = {who for who, _ in box.runs} - {"base", "me"}
     assert tried == {f"v{i}" for i in range(7)}  # 5 that apply; v7 is not needed
+
+
+def test_signal_b_can_ignore_votes_that_equal_the_unfixed_code_on_issue_checks() -> None:
+    # pre-registration, 2026-12-16 (D-039): three voters left issue check 1 as on base
+    unfixed = row(FAIL, OK, out("1"), out("new"))
+    table = {"base": BASE, "me": GOOD, "p1": unfixed, "p2": unfixed, "p3": unfixed}
+    table |= {"p4": GOOD, "p5": GOOD}
+    peers = ["p1", "p2", "p3", "p4", "p5"]
+
+    def consensus(ignore: bool) -> dict[str, float]:
+        stage = DiffStage(
+            ProbeWriter(llm(), "m"),
+            lambda i, c: [patch(p) for p in peers],
+            ALL,
+            ignore_base_votes=ignore,
+        )
+        return stage.run(INST, patch("me"), StageContext(sandbox=ProbeBox(table))).features
+
+    assert consensus(False)["consensus_differs"] == pytest.approx(1 / 4)  # the old rule
+    new = consensus(True)
+    # issue checks keep 2 and 0 votes, too few; the change probes still vote and agree
+    assert new["consensus_differs"] == 0.0 and new["consensus_no_probe"] == 0.0

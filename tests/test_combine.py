@@ -11,7 +11,15 @@ from assay.eval import compare, overlap
 from assay.eval import run as er
 from assay.eval.bootstrap import decide
 from assay.eval.fit_combiner import cross_fit
-from assay.eval.verifiers import B0, REGISTRY, Pair, Prediction, StagesVerifier, split_signals
+from assay.eval.verifiers import (
+    B0,
+    REGISTRY,
+    Pair,
+    Prediction,
+    StagesVerifier,
+    split_signals,
+    with_evidence,
+)
 from assay.sandbox.docker import RunResult
 from assay.stages.base import StageContext, StageResult
 from assay.stages.combine import CrossFit, Logistic, choose_l2, fit, folds
@@ -165,9 +173,11 @@ def test_each_hypothesis_has_one_pair_of_systems_and_its_margin() -> None:
 
 def test_every_stage3_variant_is_registered_and_runs_only_its_signals() -> None:
     cfg = yaml.safe_load(Path("config/verifier_stages.yaml").read_text("utf-8"))
-    fitted = yaml.safe_load(Path("config/combiner.yaml").read_text("utf-8"))["variants"]
+    run_cfg = Path(cfg["combiner_run"]) / "config.yaml"
+    fitted = yaml.safe_load(run_cfg.read_text("utf-8"))["variants"]
     assert cfg["variants"] == fitted  # a verifier runs exactly what its model was fitted on
-    assert set(fitted) | {"b0", "b1", "cascade", "stage5"} == set(REGISTRY)
+    assert set(fitted) | {"b0", "b1", "cascade", "stage5"} <= set(REGISTRY)
+    assert cfg.get("escalated", "stages12_judge") in fitted
     assert split_signals(["static", "suite"]) == (["static", "suite"], [])
     assert split_signals(["static", "diff.issue"]) == (["static"], ["issue"])
     assert split_signals(["suite", "diff"]) == (["suite"], ["change", "consensus", "issue"])
@@ -188,3 +198,32 @@ def test_label_files_follow_the_label_rule() -> None:
 def test_crossfit_round_trips_through_json() -> None:
     cf = CrossFit(final=model(0.3), folds=[model(0.1)], fold_of={"a": 0})
     assert CrossFit.model_validate(json.loads(cf.model_dump_json())) == cf
+
+
+def test_log_counts_are_taken_by_the_model_so_fit_and_score_agree() -> None:
+    # pre-registration, 2026-12-16: raw counts become log(1 + count), at fit and at scoring
+    raw = [{"n": float(v)} for v in (0, 1, 2, 3, 8, 30, 0, 5)]
+    y = [0, 0, 0, 1, 1, 1, 0, 1]
+    logged = fit([{"n": math.log1p(r["n"])} for r in raw], y, ["n"], 1.0)
+    m = fit(raw, y, ["n"], 1.0, log_counts=["n"])
+    assert m.log_counts == ["n"]
+    assert m.coef == pytest.approx(logged.coef) and m.intercept == pytest.approx(logged.intercept)
+    assert m.prob({"n": 30.0}) == pytest.approx(logged.prob({"n": math.log1p(30.0)}))
+    old = json.loads(model(0.3).model_dump_json())
+    del old["log_counts"]  # models of M4 to M6 have no such field and keep raw counts
+    assert Logistic.model_validate(old).log_counts == []
+
+
+def test_cross_fit_passes_log_counts_to_every_model() -> None:
+    rows = [{"n": float(i % 7)} for i in range(20)]
+    y = [int(i % 7 > 3) for i in range(20)]
+    cf = cross_fit(rows, y, [str(i) for i in range(20)], ["n"], [1.0, 10.0], 2, 1, ["n"])
+    assert all(m.log_counts == ["n"] for m in (cf.final, *cf.folds))
+
+
+def test_a_judge_that_sees_evidence_runs_after_the_stages_that_give_it() -> None:
+    stage5 = {"evidence_from": "config/stages_dev.yaml"}
+    assert with_evidence(["judge"], stage5) == ["static", "suite", "judge"]  # judge_cal
+    assert with_evidence(["static", "suite", "judge"], stage5) == ["static", "suite", "judge"]
+    assert with_evidence(["judge"], {}) == ["judge"]  # B1's judge sees no evidence
+    assert with_evidence(["static", "suite"], stage5) == ["static", "suite"]

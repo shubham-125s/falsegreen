@@ -298,6 +298,7 @@ def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNAL
         signals,
         d["probe_timeout_s"],
         d["peers"],
+        d.get("ignore_base_votes", False),  # configs of M5 and M6 keep the old rule
     )
 
 
@@ -326,6 +327,14 @@ def split_signals(entries: Sequence[str]) -> tuple[list[str], list[str]]:
     return stages, [e.removeprefix("diff.") for e in entries if e.startswith("diff.")]
 
 
+def with_evidence(stages: Sequence[str], judge_cfg: dict[str, Any]) -> list[str]:
+    """Stage 5's judge sees the evidence of stages 1-2, so they run first, even for a model
+    that reads the judge's features only (`judge_cal`, pre-registration, 2026-12-16)."""
+    if "judge" not in stages or not judge_cfg.get("evidence_from"):
+        return list(stages)
+    return [s for s in ("static", "suite") if s not in stages] + list(stages)
+
+
 def stages_verifier(
     name: str, config: Path = Path("config/verifier_stages.yaml")
 ) -> StagesVerifier:
@@ -338,6 +347,7 @@ def stages_verifier(
     if "judge" in stages:  # max_usd 0: scoring replays saved replies and never pays for new ones
         judge_cfg = yaml.safe_load(Path(cfg["judge"]).read_text("utf-8"))
         available["judge"] = judge_stage(judge_cfg, f"eval-{name}", max_usd=0)
+        stages = with_evidence(stages, judge_cfg)
     used = [available[s] for s in stages]
     if signals:
         diff_cfg = yaml.safe_load(Path(cfg["diff"]).read_text("utf-8"))
@@ -373,9 +383,11 @@ def load_router(
     return router
 
 
-def cascade() -> Verifier:
-    router = load_router()
-    return Cascade(stages_verifier("stages12"), stages_verifier("stages12_judge"), router)
+def cascade(config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
+    router = load_router(models=config)
+    # M6 escalated to `stages12_judge`; the refit to `judge_cal` (pre-registration, 2026-12-16)
+    escalated = yaml.safe_load(config.read_text("utf-8")).get("escalated", "stages12_judge")
+    return Cascade(stages_verifier("stages12", config), stages_verifier(escalated, config), router)
 
 
 REGISTRY: dict[str, Callable[[], Verifier]] = {
@@ -395,6 +407,7 @@ REGISTRY: dict[str, Callable[[], Verifier]] = {
             "stages12_issue",
             "stage3",
             "stages12_judge",
+            "judge_cal",
         )
     },
 }
