@@ -64,6 +64,8 @@ def parse_patch(patch: str) -> list[FileDiff]:
 
 
 def is_test(path: str) -> bool:
+    if path.startswith("django/test/"):  # django's product code for testing sites
+        return False
     return bool(re.search(TEST_FILE, path)) or any(
         p in ("test", "tests", "testing") for p in PurePosixPath(path).parts[:-1]
     )

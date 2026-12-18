@@ -29,7 +29,7 @@ from assay.runs import new_run, write_summary
 from assay.sandbox.batch import run_batch, workers_for
 from assay.sandbox.cache import CachedSandbox
 from assay.sandbox.docker import DockerSandbox, RunResult, Sandbox, with_patch
-from assay.sandbox.testlog import executed
+from assay.sandbox.testlog import apply_failed, executed
 
 
 class Row(BaseModel):
@@ -76,12 +76,14 @@ def label_instance(
 ) -> list[Row]:
     files = lab.official_files(gold.test_patch)
     e_mode = "extended"
-    script = lab.build_script(gold.eval_script, gold.test_patch, inst.base_commit, extended=True)
+    script = lab.build_script(
+        gold.eval_script, gold.test_patch, inst.base_commit, extended=True, repo=inst.repo
+    )
     gold_runs = _runs(sb, gold.image, gold.patch, script, reps, timeout_s)
     if all(executed(r) for r in gold_runs) and any(r.timed_out for r in gold_runs):
         e_mode = "official"
         script = lab.build_script(
-            gold.eval_script, gold.test_patch, inst.base_commit, extended=False
+            gold.eval_script, gold.test_patch, inst.base_commit, extended=False, repo=inst.repo
         )
         gold_runs = _runs(sb, gold.image, gold.patch, script, reps, timeout_s)
     gold_infra = not all(executed(r) for r in gold_runs)
@@ -108,7 +110,7 @@ def label_instance(
         secs = sum(r.seconds for r in runs)
         unlabelled = (
             "apply_failed"
-            if any("ASSAY_APPLY_FAILED" in r.log for r in runs)
+            if any(apply_failed(r.log) for r in runs)
             else "infra_error"
             if not all(executed(r) for r in runs)
             else "timeout"
@@ -132,17 +134,13 @@ def label_instance(
     return rows
 
 
-def _gib(mem: str) -> int:
-    return int(float(mem.lower().removesuffix("g")) * 1024**3)
-
-
 def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     dataset = Path(cfg["dataset"])
     insts = {i.instance_id: i for i in load_instances(dataset)}
     golds = load_gold(dataset)
     cache = Path("data/raw/experiments")
-    dev = dev_ids()
+    dev = dev_ids(part=cfg.get("part", "dev"))  # see READABLE in assay/data/split.py
     pool = lb.plausible(cache, dev)
     by_repo: dict[str, list[str]] = defaultdict(list)
     for iid in dev:
@@ -152,10 +150,12 @@ def main(config_path: Path = Path("config/pilot.yaml")) -> None:
     ids = pick(by_repo, n, cfg["seed"]) if n else sorted(i for v in by_repo.values() for i in v)
 
     run_dir = new_run(cfg, cfg["seed"])
-    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
-    sb = CachedSandbox(docker, Path(cfg.get("cache", "runs/cache")), docker.fingerprint, executed)
+    docker = DockerSandbox.from_config(cfg)
+    sb = CachedSandbox(docker, Path(cfg.get("cache", "runs/cache")), docker.version, executed)
     ncpu, mem = docker.capacity()
-    workers = cfg.get("workers") or workers_for(ncpu, mem, _gib(cfg["memory"]), float(cfg["cpus"]))
+    workers = cfg.get("workers") or workers_for(
+        ncpu, mem, docker.max_memory_bytes, float(cfg["cpus"])
+    )
     distinct: dict[str, int] = {}
     disk: dict[str, int] = {}
 

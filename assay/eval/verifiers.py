@@ -8,7 +8,7 @@ after every prediction is made.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -50,6 +50,7 @@ class Prediction(BaseModel):
     # measured by the eval runner, never reported by the verifier (pre-registration, Cost).
     replayed_seconds: float = Field(default=0.0, ge=0.0)
     replayed_dollars: float = Field(default=0.0, ge=0.0)  # same, for cached model replies
+    no_evidence: bool = False  # scored by the pre-registered rule, see `Gaps`
 
 
 class Verifier(Protocol):
@@ -93,6 +94,58 @@ def _executed(context: StageContext) -> float:
     return sum(seconds)
 
 
+class Gaps(BaseModel):
+    """Pairs for which a stage gave no evidence, also after one rerun. They are scored with the
+    share of wrong pairs in dev and the verdict `review` (pre-registration, 2026-12-16)."""
+
+    model_config = ConfigDict(frozen=True)
+    share_wrong: float = 0.0
+    pairs: frozenset[tuple[str, str]] = frozenset()  # (instance_id, submitter)
+
+    def __contains__(self, pair: Pair) -> bool:
+        return (pair.instance.instance_id, pair.candidate.submitter) in self.pairs
+
+    def prediction(self, pair: Pair) -> Prediction:
+        return Prediction(
+            instance_id=pair.instance.instance_id,
+            submitter=pair.candidate.submitter,
+            p_wrong=self.share_wrong,
+            verdict="review",
+            no_evidence=True,
+        )
+
+
+NO_GAPS = Gaps()
+
+
+# Failures that say nothing about the pair: the pre-registered rule needs one rerun first.
+PASSING = ("Throttling", "ConnectionClosed", "EndpointConnection", "Expired")
+
+
+def pairs_without_evidence(stage_runs: Iterable[Path]) -> frozenset[tuple[str, str]]:
+    """The pairs these runs recorded without a result. Scoring stops on any other missing
+    result, so a run that was forgotten, stopped by the budget or not rerun cannot pass as a gap.
+    `NoCredentials` stays a gap: machines without model access record it for a missing reply."""
+    out = set()
+    for run in stage_runs:
+        for line in (run / "outputs" / "stages.jsonl").read_text("utf-8").splitlines():
+            r = json.loads(line)
+            if r["stages"] is None:
+                if "call not sent" in r["reason"]:  # BudgetExceeded
+                    raise ValueError(f"{run}: a model call was never sent; finish the run first")
+                if any(p in r["reason"] for p in PASSING):
+                    raise ValueError(f"{run}: {r['instance_id']} failed in passing; rerun first")
+                out.add((r["instance_id"], r["submitter"]))
+    return frozenset(out)
+
+
+def load_gaps(cfg: dict[str, Any], stages: Iterable[str]) -> Gaps:
+    """`cfg` is config/verifier_stages.yaml; `stages` are keys of its `evidence_runs`."""
+    dev = json.loads((Path(cfg["combiner_run"]) / "summary.json").read_text("utf-8"))
+    runs = {Path(cfg["evidence_runs"][s]) for s in stages}
+    return Gaps(share_wrong=dev["wrong"] / dev["pairs"], pairs=pairs_without_evidence(runs))
+
+
 class StagesVerifier:
     """Runs the stages and turns their features into P(wrong).
 
@@ -100,11 +153,19 @@ class StagesVerifier:
     verdict is always `review`: only the cascade has thresholds (config/router.yaml)."""
 
     def __init__(
-        self, name: str, stages: Sequence[Stage], context: StageContext, combiner: CrossFit
+        self,
+        name: str,
+        stages: Sequence[Stage],
+        context: StageContext,
+        combiner: CrossFit,
+        gaps: Gaps = NO_GAPS,
     ) -> None:
         self.name, self.stages, self.context, self.combiner = name, stages, context, combiner
+        self.gaps = gaps
 
     def predict(self, pair: Pair) -> Prediction:
+        if pair in self.gaps:
+            return self.gaps.prediction(pair)
         before = _executed(self.context)
         got = run_in_order(self.stages, pair, self.context)
         executed = _executed(self.context) - before
@@ -123,10 +184,14 @@ class JudgeVerifier:
     """The judge's P(wrong) as stated, without a combiner. B1: the judge is the only stage.
     Stage 5 alone: stages 1-2 run before it and only supply its evidence."""
 
-    def __init__(self, name: str, stages: Sequence[Stage], context: StageContext) -> None:
-        self.name, self.stages, self.context = name, stages, context
+    def __init__(
+        self, name: str, stages: Sequence[Stage], context: StageContext, gaps: Gaps = NO_GAPS
+    ) -> None:
+        self.name, self.stages, self.context, self.gaps = name, stages, context, gaps
 
     def predict(self, pair: Pair) -> Prediction:
+        if pair in self.gaps:
+            return self.gaps.prediction(pair)
         before = _executed(self.context)
         got = run_in_order(self.stages, pair, self.context)
         executed = _executed(self.context) - before
@@ -167,11 +232,15 @@ class Cascade:
 
     def predict(self, pair: Pair) -> Prediction:
         first = got = self.cheap.predict(pair)
+        if first.no_evidence:
+            return first
         if first.p_wrong >= self.router.escalate_at:
             # `full` replays stages 1-2 from the cache; their time is already counted in `first`
             got = self.full.predict(pair).model_copy(
                 update={"replayed_seconds": first.replayed_seconds}
             )
+            if got.no_evidence:
+                return got
         return got.model_copy(update={"verdict": self.router.verdict(got.p_wrong)})
 
 
@@ -221,9 +290,14 @@ def probe_writer(cfg: dict[str, Any], run_id: str) -> ProbeWriter:
 def diff_stage(cfg: dict[str, Any], run_id: str, signals: Sequence[str] = SIGNALS) -> DiffStage:
     d = cfg["diff"]
     writer = probe_writer(cfg, run_id)
-    pool = PeerPool(Path(cfg["experiments"]), d["peers"], cfg["seed"])
+    # Configs without `peer_draws` (M5, M6) keep their rule: no spare for a voter that fails.
+    pool = PeerPool(Path(cfg["experiments"]), d.get("peer_draws", d["peers"]), cfg["seed"])
     return DiffStage(
-        writer, lambda i, c: pool.peers(i.instance_id, c), signals, d["probe_timeout_s"]
+        writer,
+        lambda i, c: pool.peers(i.instance_id, c),
+        signals,
+        d["probe_timeout_s"],
+        d["peers"],
     )
 
 
@@ -240,8 +314,8 @@ def judge_stage(cfg: dict[str, Any], run_id: str, max_usd: float | None = None) 
 
 
 def cached_docker(cfg: dict[str, Any]) -> CachedSandbox:
-    docker = DockerSandbox(docker=cfg["docker"], memory=cfg["memory"], cpus=cfg["cpus"])
-    return CachedSandbox(docker, Path(cfg["cache"]), docker.fingerprint, suite_executed)
+    docker = DockerSandbox.from_config(cfg)
+    return CachedSandbox(docker, Path(cfg["cache"]), docker.version, suite_executed)
 
 
 def split_signals(entries: Sequence[str]) -> tuple[list[str], list[str]]:
@@ -274,18 +348,19 @@ def stages_verifier(
         used,
         StageContext(sandbox=cached_docker(run_cfg)),
         CrossFit.model_validate(models[name]),
+        load_gaps(cfg, [*stages, *(["diff"] if signals else [])]),
     )
 
 
 def b1(config: Path = Path("config/verifier_stages.yaml")) -> Verifier:
     cfg = yaml.safe_load(config.read_text("utf-8"))
     judge = judge_stage(yaml.safe_load(Path(cfg["b1"]).read_text("utf-8")), "eval-b1", max_usd=0)
-    return JudgeVerifier("b1", [judge], StageContext())
+    return JudgeVerifier("b1", [judge], StageContext(), load_gaps(cfg, ["b1"]))
 
 
 def stage5() -> Verifier:
     v = stages_verifier("stages12_judge")
-    return JudgeVerifier("stage5", v.stages, v.context)
+    return JudgeVerifier("stage5", v.stages, v.context, v.gaps)
 
 
 def load_router(

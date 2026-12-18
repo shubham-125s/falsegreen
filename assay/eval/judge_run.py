@@ -26,7 +26,7 @@ from assay.eval.verifiers import (
 )
 from assay.llm.gateway import LLMError
 from assay.runs import new_run, write_summary
-from assay.stages.base import Stage, StageContext
+from assay.stages.base import Stage, StageContext, StageError
 from assay.stages.judge import PROMPT_VERSION
 from assay.stages.static import StaticStage
 
@@ -49,7 +49,7 @@ def judge_all(
                 got = run_in_order(stages, pair, context)["judge"]
                 row["stages"] = {"judge": got.model_dump()}
                 counts["ok"] += 1
-            except LLMError as e:
+            except (LLMError, StageError) as e:
                 row["reason"] = str(e)[:500]
                 counts["failed"] += 1
             f.write(json.dumps(row, sort_keys=True) + "\n")

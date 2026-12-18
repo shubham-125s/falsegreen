@@ -4,6 +4,12 @@ diff: config/diff_dev.yaml
 judge: config/judge_stage5.yaml
 b1: config/judge_b1.yaml
 combiner_run: runs/20261216T165221Z-61d410  # written by assay.eval.fit_combiner
+evidence_runs:       # per stage, its committed run: pairs it has no result for are scored by rule
+  static: runs/20261216T012116Z-804f71
+  suite: runs/20261216T012116Z-804f71
+  diff: runs/20261216T124555Z-e8c2cc
+  judge: runs/20261216T164435Z-858382
+  b1: runs/20261216T164412Z-13de13
 variants:
   stages12: [static, suite]
   stage1: [static]

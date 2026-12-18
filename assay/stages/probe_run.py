@@ -16,9 +16,9 @@ from dataclasses import dataclass
 
 from assay.data.models import Instance
 from assay.sandbox.docker import Sandbox, with_patch
-from assay.sandbox.testlog import END, START
+from assay.sandbox.testlog import END, START, apply_failed
 from assay.stages.base import StageError
-from assay.stages.suite import SETUP, image_for, on_base, suite_executed
+from assay.stages.suite import image_for, on_base, setup_script, suite_executed
 
 Result = tuple[str, str]  # ("ok", a special status, or the exception type; masked output)
 
@@ -117,12 +117,12 @@ def observe(
     probe_timeout_s: int,
 ) -> Observed:
     """Run the probes on the base commit (patch None) or with a patch applied."""
-    script = SETUP + probe_commands(codes, probe_timeout_s)
+    script = setup_script(instance.repo) + probe_commands(codes, probe_timeout_s)
     script = on_base(script) if patch is None else with_patch(patch, script)
     limit = 300 + (probe_timeout_s + 5) * len(codes) * len(SEEDS)
     res = sandbox.run(image_for(instance.instance_id), script, limit)
     if not suite_executed(res):
         raise StageError(f"{instance.instance_id}: no evidence, exit {res.exit_code}")
-    if "ASSAY_APPLY_FAILED" in res.log:
+    if apply_failed(res.log):
         return Observed([None] * len(codes), False, res.seconds)
     return Observed(parse_probes(res.log, len(codes)), True, res.seconds)

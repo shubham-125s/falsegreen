@@ -1,7 +1,7 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M6 is merged to `main`; next is the decision on D-043 and the data for M7
-**Last session:** 2026-12-16, M6: B1, stage 5, cascade and frontier on dev; reviewed and merged
+**Current milestone:** M7, preparation: the new data for M7 (D-038) is labelled for dev; the refit and the test labels are next
+**Last session:** 2026-12-16 to 2026-12-18 on branch `m7-data` (local, not pushed): rules, tooling pilot, 60% cut, new dev labels and all stages on new dev
 
 ## Done
 - M0: scaffold, LLM gateway with budget guard and ledger, FakeLLM, run records, CI (see git history and D-001 to D-006).
@@ -46,20 +46,23 @@
   - Independent review: done, nothing blocking (D-040).
   - Clean-up after a second review: OpenRouter removed, scoring can no longer pay for model calls (D-041). Replaying the main scoring run afterwards gave the same predictions, verdicts, costs and labels (`runs/20261216T145623Z-873a51` against `runs/20261216T133215Z-5f01a6`).
 
-## In progress
-- M6 (D-043, D-044), merged to `main`:
-  - B1, stage 5, cascade, frontier, second judge (GLM 5) on the 30 pilot pairs, independent review. H3 on dev reads "inconclusive" (`docs/RESULTS.md`).
-  - Acceptance: frontier plot and table from committed runs **met** (`runs/20261216T171225Z-3374ae`); thresholds frozen in `config/router.yaml` with the commit **met**; honest H3 verdict **met** after the review's corrections.
-  - The cascade is not usable yet: it never says `trust`, and 6 of 8 wrong patches never reach the judge.
-- More data before M7: rules written (pre-registration log, D-038), nothing labelled. Start with the tooling pilot on two instances per new repository.
+- M6 (D-043, D-044), merged to `main`: B1, stage 5, cascade, frontier, second judge on the pilot pairs, independent review. H3 on dev reads "inconclusive". Acceptance met (frontier `runs/20261216T171225Z-3374ae`, thresholds in `config/router.yaml`, honest verdict). The cascade never says `trust`, and 6 of 8 wrong patches never reach the judge.
+- M7 preparation on `m7-data` (D-045 to D-050):
+  - Rules before any new label: D-043 proposals, pairs without evidence, how the six new repositories run, pilot fixes, then after the pilot the 60% cut, 4 GB for matplotlib and voter replacement (pre-registration log, 2026-12-16 and 2026-12-17).
+  - Code: pairs without evidence are scored by the rule; six new repositories; split files (`runs/20261216T180514Z-e4a28e`); cut (`data/splits/cut_2.yaml`): 28 new dev and 58 new test instances; memory per repository; voter replacement (`peer_draws`).
+  - Tooling pilot (D-046, D-047): labels, stages 1-3, B1 and stage 5 on 12 instances; four infrastructure bugs found and fixed.
+  - New dev (D-049, D-050): labels `runs/20261217T132235Z-03e719` (`data/labels/dev_2.csv`: 74 labelled, **1 wrong**), stages 1-2 `runs/20261217T150514Z-4da1e5`, stage 3 `runs/20261218T092604Z-62dd5a` (71 of 74), B1 `runs/20261217T183759Z-3b1dfc`, stage 5 `runs/20261217T184133Z-c401b3` with `runs/20261217T184851Z-4364b2`.
+  - Power at the lower rate of wrong patches (`runs/20261217T180507Z-ce44a7`): the 58 new test instances hardly raise the chance of a clear answer; "inconclusive" is likely, above all for H2.
+- M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
+- Not done for M7 yet: refit on old and new dev (log counts, recalibrated judge score, signal B rule of D-039; voter replacement on old dev); relabelling sympy-13480 and sympy-13551 on a quiet machine; the job that labels the new test instances (must use `cut` and be added to the allowed files of `tests/test_leakage.py`); stages and judges on those; the one M7 run.
 
 ## Blocked / questions for the human
-- Funding of the 150 new instances (about $41 in all with Spot machines, D-040, before M6) against $44.33 of AWS credits; whether credits pay for Kimi on Bedrock is not known. If it is too much, the sample is cut by the rule in the pre-registration log before labelling.
-- Together with that: whether to relabel sympy-13480 and sympy-13551, whose `e_mode` depends on the machine (D-026).
+- None open. The paid steps still ahead (relabelling two sympy instances, test labels and stages, about $26 to $27 of Kimi plus machine time) each need approval.
 
 ## Budget
-LLM spend: $11.88 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033); probably $0.4 to $0.5 too low, because cached prompt tokens were not counted until D-035 (D-040). EC2 for M5: `c6i.4xlarge` for 14, 9 (failed launch) and 9 minutes; Spot `m6i.4xlarge` for about 8 minutes (taken back by AWS) and `c5.4xlarge` for 29 minutes.
-EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this budget; its cost is not measured here (see AWS billing).
+LLM spend: $19.23 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033), probably slightly too low (D-040). This session: $7.35 (pilot $1.93, new dev $5.42). About $26 to $27 is projected for the test instances, which leaves about $4.
+EC2 this session, Spot `c5.4xlarge` and one `m6i.4xlarge`, estimated from hours and Spot prices, not from the bill: about $4.07 (pilot about $2.47, new dev labels and stages 1-2 about $1.05, a wasted stage 3 machine about $0.42, stage 3 about $0.13).
+AWS resources left by this session: bucket `assay-pilot-d00e982d673e2ab7` (private, no policy, objects expire after 14 days) and security group `assay-m7`; delete both when M7 is done.
 
 ## Known limitations
 - Labels are a lower bound on "wrong": breakage outside E's directories is not seen.
@@ -69,11 +72,14 @@ EC2 compute for M2 and M4 was paid from the human's AWS credits, outside this bu
 - From the M2 review (D-021): the cache key uses the image tag, not its digest; `git_sha` marks a run `-dirty` for untracked outputs as well as code edits; no test covers the pilot turning a failed job into an `infra_error` row.
 - From the M3 review (D-023): the labels path is not checked against the test split; `make report` on a run made before `446840b` rewrites that run's report in the newer format.
 - From the M4 review (D-027): a stage without evidence stops the whole eval run, so before M7 fix how such pairs are scored; dev scores pool five fold models, which distorts pooled ROC-AUC and PR-AUC.
+- New data: wrong patches are rare (1 of 74 on new dev, 5.4% on old dev). One sphinx instance needs the internet (`gold_broken`); patches with stray binary files do not apply. The judge can state false facts (D-047).
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Decide on the proposals in D-043 and log them before any new label. Then the tooling pilot for the 150 new instances, if its cost is approved. Before M7: score pairs without evidence (D-044).
-2. On this laptop, the session must be opened in the `falsegreen/falsegreen` folder, or `/start`, `/wrap` and the `reviewer` agent are not found.
-3. The laptop's cache (`runs/cache/`, every stage 2 and stage 3 run on dev; model replies are in `.cache/llm/`) and leaderboard downloads (`data/raw/experiments/`) are complete for dev; keep them.
+1. The refit on old and new dev by the pre-registered rules (code first, no spending): log counts, recalibrated judge score, signal B rule, voter replacement on old dev (6 pairs, container runs from the cache where possible).
+2. Then ask for the paid steps: relabelling the two sympy instances, then labels and all stages for the 58 new test instances and the old test instances, then the M7 run.
+3. Open the session in `falsegreen/falsegreen`. Branch `m7-data` is local only; push it or keep the laptop's copy safe.
+4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
+5. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
 
 Working agreements: the human delegated full control (D-019); commit after each green step with a Conventional Commit subject **and** a description body, with no AI/Claude attribution lines; never raise `config/budget.yaml`; ask before anything that costs money (for example EC2).

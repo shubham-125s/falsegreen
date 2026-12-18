@@ -145,3 +145,14 @@ def test_sympy_parser_keeps_skips_and_xfails_apart_from_failures() -> None:
         "sympy/a/tests/test_x.py::test_f": "XFAIL",
         "sympy/a/tests/test_x.py::test_X": "PASSED",
     }
+
+
+def test_truncated_dataset_names_match_like_in_the_harness() -> None:
+    def ok(status: dict[str, str], name: str) -> bool:
+        return lab.officially_resolved("astropy/astropy", status, [name], [])
+
+    assert ok({"t.py::a[ceci n'est]": "PASSED"}, "t.py::a[ceci")
+    assert ok({"t.py::a[x 1]": "PASSED", "t.py::a[x 2]": "XFAIL"}, "t.py::a[x")
+    assert not ok({"t.py::a[x 1]": "PASSED", "t.py::a[x 2]": "FAILED"}, "t.py::a[x")  # ambiguous
+    assert not ok({"t.py::a[x]y": "PASSED"}, "t.py::a[x]")  # only unclosed names
+    assert not ok({"t.py::ab": "PASSED"}, "t.py::a")

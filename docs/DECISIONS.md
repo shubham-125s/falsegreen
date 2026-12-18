@@ -308,3 +308,63 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 - **Corrected in `docs/RESULTS.md`:** the explanation of why the cascade is weak was incomplete (one missed patch named instead of six, one outlier instead of two), the container time was missing, and the headline read like equivalence.
 - **Fixed in code:** `config/router.yaml` names the models it belongs to and is refused with others; stage 5 alone no longer counts container time twice on a cold cache; tests for the cost share, the cascade's dollars and the ban on paying while scoring. The refit for this (`runs/20261216T172727Z-6f5f33`) gives the same thresholds.
 - **Open, needed before M7:** a pair without a judge reply must be scored with the dev share of wrong pairs and the verdict `review`. Now the run stops. The same holds for other stages (D-027).
+
+## D-045 Preparing the new data for M7
+- The human approved the D-043 proposals as recommended: the judge's own recalibrated P(wrong) for escalated pairs, log(1 + count) for every raw count, the escalation rule unchanged, and sympy-13480 and sympy-13551 labelled again. The rules are in the pre-registration log (`89923b5`), written before any new label. The code for the first two, and for signal B's rule (D-039), comes with the refit.
+- **Pairs without evidence** (`c15712c`): only a pair that a committed stage run records without a result is scored by the rule (`evidence_runs` in `config/verifier_stages.yaml`). Anything else that is missing still stops scoring. B1, `cascade` and `stages123` give the same predictions as before on dev.
+- **New repositories** (`ee877e0`): `build_script` silently ran the official files as the "extended" set when the test command did not end with them, as is the case for all of django. It is now an error. The scripts of the 57 old dev instances are byte-identical to before, so their cached results stay valid.
+- Two instances of the six repositories fit no rule and would be `infra_error`: one of astropy and one of django. Whether they were drawn was not looked at.
+- **Split** (`runs/20261216T180514Z-e4a28e`): all planned numbers were available, so nothing is cut so far.
+- **Not known until the tooling pilot runs:** whether matplotlib, scikit-learn and astropy rebuild without network in the container, whether the suites fit 2 GB and 3600 s (django has the most test files), and whether the parsers agree with the official results. Nothing of the six repositories has run in a container yet.
+- **Open before labelling test instances:** `assay.data.pilot` can read dev and pilot lists only. The job that labels the test set must be added to the leakage test's short list of allowed files.
+
+## D-046 Tooling pilot: labels and stages 1-2 (stage 3 and the judge have not run)
+- Runs: `runs/20261217T010256Z-e80a04` (labels, 12 instances, 36 patches) and `runs/20261217T020922Z-f776d2` (stages 1-2, 24 pairs). Both ran on a Spot `c5.4xlarge` with the code of `df6db09`, before the scikit-learn fix `2252ec1`.
+- **Labels:** 24 labelled, all correct, no disagreement with the official results. 3 patches did not apply, 6 rows `gold_broken` (one sphinx instance needs the internet; one scikit-learn instance timed out, see below), 3 rows `infra_error` (one matplotlib instance: test files killed at 2 GB).
+- **Stages 1-2:** all 24 pairs have a result, no test file was lost. Stage 2 reports new failures for 4 of the 24 patches, all labelled correct (two astropy, two django). With no wrong patch in the pilot this says nothing about detection. No rule or threshold changes because of it.
+- **Bugs found and fixed:** a partly applied patch was reversed, added test files were not reset (`94315f4`), truncated official test names (`df6db09`), scikit-learn started one thread per CPU of the host (`2252ec1`).
+- **Second pass incomplete:** the repeat with the scikit-learn fix had 13 minutes before the machine's 4 hour timer. Its run folder has no results and is not imported. The 17 finished container runs are in the cache, so a repeat continues there. Until then the scikit-learn-14710 labels are from the old code.
+- **Machine 2 was wasted:** its results were not copied before the timer deleted the disk. Machines now upload to S3 every 2 minutes.
+- **Projection for the 150 instances, labels and stages 1-2 (arithmetic, not a run):** about 810,000 container seconds, or 28 hours with 8 workers always busy and 38 at 75% use: about $8 to $11 at $0.28 an hour (Spot $0.249 seen, plus disk and address). Matplotlib, scikit-learn and sphinx rest on one instance each. The scikit-learn fix should lower it; matplotlib with a higher memory limit would raise it, because fewer workers fit. Not included: stage 3 containers, and stages 2 and 3 on the old test instances.
+- **Spending caps** of the pilot's model steps are lowered to $1.40, $0.45 and $0.45, because their sum was more than what is left of the approved $5.
+- **Open:** the matplotlib memory limit (a decision for the human, to be logged before any new label).
+
+## D-047 Tooling pilot finished: scikit-learn repeat, stage 3 and the judge
+- Runs, all successful: probes `runs/20261217T112804Z-8a39d0` (33 calls, $1.27), B1 `runs/20261217T113227Z-11db04` (24 calls, $0.35), stage 3 `runs/20261217T113724Z-28c147` (24 pairs), stages 1-2 again `runs/20261217T114550Z-b0d3a2` (24 pairs), labels again `runs/20261217T120151Z-983160` (36 patches), stage 5 `runs/20261217T130750Z-2a84e3` (24 calls, $0.31). They replace the numbers of D-046 where they differ.
+- **Labels now:** 27 labelled, all correct, no official disagreement; 3 `apply_failed`, 3 `gold_broken` (sphinx-8269 needs the internet), 3 `infra_error` (matplotlib-24570, memory). scikit-learn-14710 is labelled with the fix of `2252ec1`. The other labels are unchanged. Stages and judge ran on the 24 pairs labelled first, so its 3 patches have no stage result.
+- **The scikit-learn fix changes time, not results:** the stage 2 features of its 3 pairs are identical, the suite seconds fall from 7,700-9,500 to about 930 per pair.
+- **False alarms only:** without a wrong patch in the pilot nothing can be said about detection. The judge's raw P(wrong), not calibrated, is above 0.5 for 7 of 24 patches in B1 and 6 of 24 in stage 5. No prompt, rule or threshold changes because of this.
+- **The judge can state a false fact:** for astropy-13236 (Bracket) both judges report an `IndentationError`. The patched file parses: the indented lines continue the `if` block above them. The same patch does break `test_registry.py::test_add_column`, which is outside the official test files, so a patch labelled correct can still have a regression.
+- **Peers that do not apply take a place in the vote:** for the first pair of each instance, 3 of 5 peers of matplotlib-14623, 3 of 5 of sphinx-8721 and 1 of 5 of astropy-13236 gave no result. The diffs looked at contain binary files without their content, or edits of setup files the image has changed. With fewer than 3 votes the issue and consensus signals are empty for those two instances. **Open:** replace such a peer by the next one in the drawn order. That is a rule change and needs an entry in the pre-registration log before any new label.
+- **Machine time, projected for the 150 instances (arithmetic, not a run):** about 610,000 container seconds for labels and stages 1-3, or 21 hours with 8 workers always busy and 28 at 75% use, about $6 to $8 at $0.28 an hour. Replaces the $8 to $11 of D-046. Matplotlib and sphinx still rest on one instance each, and a higher memory limit for matplotlib is not included.
+- **Kimi, projected:** $0.038 per probe call and $0.0138 per judge call in the pilot. The 150 instances need at most 600 probe calls and 900 judge calls (B1 and stage 5), about $35. The 55 old test instances need at most 220 and 330, about $12 to $13. Together about $48, but the ledger stands at $13.81 of $50, so $36.19 is left. **The full plan does not fit the total budget**; the human sets the amount, which fixes the cut.
+
+## D-048 After the pilot: 60% sample, matplotlib memory, voter replacement
+- The human approved all three; the rules are in the pre-registration log (2026-12-17, `e182309`), written before the code and before any new label.
+- **86 instances, not the 90 first quoted:** the rule rounds down per repository (28 dev, 58 test).
+- `data/splits/cut_2.yaml` holds the numbers. `dev_ids(part="dev_2")` applies them and fails without the file. The job that labels test instances must use `cut` too.
+- `memory_by_repo` in a config gives one repository its own limit. It is part of the cache key, so only matplotlib results at 2 GB become unusable. The number of workers is based on the largest limit.
+- `peer_draws` in a config switches on the replacement of voters. Configs without it keep the M5 rule. Replay from the cache after the change: all 149 old dev pairs and all 24 pilot pairs give the same stage 3 features as their committed runs.
+- New, not run: `config/labels_dev2.yaml`, `stages_dev2.yaml`, `diff_dev2.yaml`. **Not tested in a container:** whether 4 GB is enough for matplotlib-24570, and how often 15 draws give 5 voters.
+
+## D-049 New dev labels: few wrong patches, and what that does to M7
+- Runs: labels `runs/20261217T132235Z-03e719`, stages 1-2 `runs/20261217T150514Z-4da1e5`. 84 patches of 28 instances: 74 labelled (1 wrong, django-11119), 7 `apply_failed`, 3 `gold_broken` (sphinx-8269). No official disagreement. All 74 pairs have a result from stages 1-2.
+- matplotlib at 4 GB: matplotlib-24570, lost in the pilot at 2 GB, is labelled on the extended test set.
+- **Wrong patches: 1 of 74 (1.4%) against 8 of 149 (5.4%) on old dev.** With one wrong patch the new rate is very uncertain.
+- **Simulation** `runs/20261217T180507Z-ce44a7` (`config/power_2.yaml`), chance of "supported", 400 made-up test sets each. Last two columns: if new test instances have the rate of new dev (3.3% over the whole test set).
+
+  | assumed truth (ROC-AUC) | old test set only, 5.4% wrong | +58, 5.4% wrong | +58, 3.3% wrong | +100, 3.3% wrong |
+  |---|---|---|---|---|
+  | H1: 0.8 | 76% | 83% | 68% | 69% |
+  | H1: 0.9 | 94% | 99% | 94% | 97% |
+  | H2: 0.7 to 0.9 | 45% | 65% | 52% | 63% |
+  | H2: 0.7 to 0.8 | 12% | 15% | 15% | 14% |
+
+- Reading: at the low rate the 58 new test instances hardly make a clear answer more likely. A fixed margin in PR-AUC is also harder to reach when fewer patches are wrong. What they still add is six more repositories. H3 was not simulated.
+- The sample stays as registered: no cut or extension after a new label has been seen.
+
+## D-050 Stage 3 on the new dev instances
+- Model runs: probes `runs/20261217T182435Z-3a569f` and the one rerun `runs/20261217T184735Z-03ffd2`, B1 `runs/20261217T183759Z-3b1dfc`, stage 5 `runs/20261217T184133Z-c401b3` and its rerun `runs/20261217T184851Z-4364b2`. Together $5.42. B1 and stage 5 have a reply for all 74 pairs.
+- **django-15732 has no issue checks:** the call stopped at the token limit twice. Its 3 pairs are without stage 3 evidence in `runs/20261218T092604Z-62dd5a` (container run, 71 of 74 pairs with a result) and are scored by the registered rule.
+- **Voter replacement works:** all 71 pairs got 5 voters that apply. With the old rule 13 pairs would have had fewer, 8 of them fewer than 3, which empties signals B and C (matplotlib 5, sphinx 3). Counted by replaying the cache.
+- **A wasted machine:** the first stage 3 machine ran its 90 minutes without work. The copy of its inputs from the laptop broke off, and the laptop then slept. Machines now fetch their inputs from S3 themselves, so the laptop is needed only to launch them.

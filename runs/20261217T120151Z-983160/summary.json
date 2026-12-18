@@ -1,0 +1,72 @@
+{
+  "container_runs": {
+    "cache_hits": 84,
+    "cache_misses": 2,
+    "hit_rate": 0.9767,
+    "seconds_mean": 646.1,
+    "seconds_median": 646.1
+  },
+  "counts": {
+    "apply_failed": 3,
+    "gold_broken": 3,
+    "infra_error": 3,
+    "labelled:0": 27
+  },
+  "dev_with_plausible": 12,
+  "distinct": {
+    "astropy__astropy-13236": 14,
+    "astropy__astropy-13579": 107,
+    "django__django-11734": 4,
+    "django__django-12209": 124,
+    "matplotlib__matplotlib-14623": 74,
+    "matplotlib__matplotlib-24570": 50,
+    "pydata__xarray-3677": 122,
+    "pydata__xarray-4094": 75,
+    "scikit-learn__scikit-learn-14141": 73,
+    "scikit-learn__scikit-learn-14710": 72,
+    "sphinx-doc__sphinx-8269": 73,
+    "sphinx-doc__sphinx-8721": 87
+  },
+  "engine": {
+    "cpus": 16,
+    "memory_bytes": 32903696384
+  },
+  "harness": "assay-sandbox-2 --network none --memory=2g --cpus=2 --pids-limit=1024 --cap-drop=ALL --security-opt=no-new-privileges",
+  "image_bytes": {
+    "instances_measured": 2,
+    "max": 3137939606,
+    "mean": 2316658262
+  },
+  "instances": [
+    "astropy__astropy-13236",
+    "astropy__astropy-13579",
+    "django__django-11734",
+    "django__django-12209",
+    "matplotlib__matplotlib-14623",
+    "matplotlib__matplotlib-24570",
+    "pydata__xarray-3677",
+    "pydata__xarray-4094",
+    "scikit-learn__scikit-learn-14141",
+    "scikit-learn__scikit-learn-14710",
+    "sphinx-doc__sphinx-8269",
+    "sphinx-doc__sphinx-8721"
+  ],
+  "official_disagreements": 0,
+  "plausible": {
+    "astropy__astropy-13236": 14,
+    "astropy__astropy-13579": 116,
+    "django__django-11734": 4,
+    "django__django-12209": 131,
+    "matplotlib__matplotlib-14623": 80,
+    "matplotlib__matplotlib-24570": 109,
+    "pydata__xarray-3677": 137,
+    "pydata__xarray-4094": 86,
+    "scikit-learn__scikit-learn-14141": 150,
+    "scikit-learn__scikit-learn-14710": 125,
+    "sphinx-doc__sphinx-8269": 112,
+    "sphinx-doc__sphinx-8721": 134
+  },
+  "rows": 36,
+  "s3_entries": 169,
+  "workers": 8
+}

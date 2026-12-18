@@ -1,0 +1,12 @@
+cache: runs/cache
+cpus: '2'
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+docker: docker
+k_candidates: 3
+memory: 2g
+n_instances: null
+output: pilot_2
+part: pilot_2
+reps: 2
+seed: 20261206
+timeout_s: 900

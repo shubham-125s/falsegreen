@@ -1,0 +1,19 @@
+{
+  "calls": {
+    "failed": 0,
+    "written": 33
+  },
+  "pairs": 24,
+  "usd": {
+    "astropy__astropy-13236": 0.0767,
+    "astropy__astropy-13579": 0.1695,
+    "django__django-11734": 0.1976,
+    "django__django-12209": 0.204,
+    "matplotlib__matplotlib-14623": 0.083,
+    "pydata__xarray-3677": 0.0982,
+    "pydata__xarray-4094": 0.1416,
+    "scikit-learn__scikit-learn-14141": 0.075,
+    "sphinx-doc__sphinx-8721": 0.2209,
+    "total": 1.2664
+  }
+}

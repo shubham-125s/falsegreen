@@ -17,7 +17,17 @@ from dataclasses import dataclass, field
 
 from assay.data.models import Candidate, Instance
 from assay.sandbox.docker import RunResult, with_patch
-from assay.sandbox.testlog import END, PIP_OFFLINE, START, TEST_FILE, parse_log
+from assay.sandbox.testlog import (
+    DJANGO_FILE,
+    END,
+    PIP_OFFLINE,
+    START,
+    apply_failed,
+    by_module,
+    environment,
+    files_pattern,
+    parse_log,
+)
 from assay.stages.base import StageContext, StageError, StageResult
 
 # repo -> (folder holding its tests, test command)
@@ -29,6 +39,20 @@ SUITES = {
     "pytest-dev/pytest": ("testing/", "pytest -rA"),
     "pylint-dev/pylint": ("tests/", "pytest -rA"),
     "psf/requests": (".", "pytest -rA"),
+    "django/django": (
+        "tests/",
+        "env LC_ALL=C.UTF-8 "
+        + by_module("./tests/runtests.py --verbosity 2 --settings=test_sqlite --parallel 1"),
+    ),
+    "sphinx-doc/sphinx": ("tests/", "python -m pytest -rA"),
+    "matplotlib/matplotlib": ("lib/", "pytest -rA"),
+    "scikit-learn/scikit-learn": ("sklearn/", "pytest -rA"),
+    # its oldest pytest has no -rA for passed tests: their status is read from the progress lines
+    "astropy/astropy": (
+        "astropy/",
+        "pytest -rA -vv -o console_output_style=classic --tb=no",
+    ),
+    "pydata/xarray": ("xarray/", "pytest -rA"),
 }
 _FILE = re.compile(r"^ASSAY_FILE_END (\S+) (\d+) (\d+)$")
 _BEGIN = "ASSAY_FILE_BEGIN "
@@ -39,6 +63,14 @@ SETUP = (  # part of the cache key: any edit discards every cached stage 2 run
     "git config --global --add safe.directory /testbed\n"
     f"{PIP_OFFLINE}-e . </dev/null\n"
 )
+
+
+def setup_script(repo: str) -> str:
+    if repo == "scikit-learn/scikit-learn":  # as the public harness installs it
+        return environment(repo) + SETUP.replace("-e .", "--no-use-pep517 -e .")
+    return SETUP
+
+
 LOST = (124, 137)  # `timeout` expired, or the process was killed (memory): no evidence
 
 
@@ -57,11 +89,11 @@ def suite_script(
         listing = "cat > /tmp/files <<'ASSAY_FILES'\n" + "\n".join(files) + "\nASSAY_FILES\n"
     else:
         listing = (
-            f"git ls-tree -r --name-only {base} -- {folder} | grep -E '{TEST_FILE}'"
-            " | sort > /tmp/files\n"
+            f"git ls-tree -r --name-only {base} -- {folder}"
+            f" | grep -E '{files_pattern(instance.repo)}' | sort > /tmp/files\n"
         )
     return (
-        f"{SETUP}"
+        f"{setup_script(instance.repo)}"
         f"{listing}"
         # the patch cannot hide a regression by editing the tests that would show it
         f"xargs -a /tmp/files git checkout {base} -- || {{ echo ASSAY_NO_TESTS; exit 98; }}\n"
@@ -85,7 +117,7 @@ def on_base(script: str) -> str:
 def suite_executed(r: RunResult) -> bool:
     """Evidence (and safe to cache): the patch did not apply, or the tests started and then
     either finished or hit the overall time limit."""
-    return "ASSAY_APPLY_FAILED" in r.log or (START in r.log and (r.timed_out or END in r.log))
+    return apply_failed(r.log) or (START in r.log and (r.timed_out or END in r.log))
 
 
 @dataclass
@@ -108,7 +140,7 @@ def parse_suite(repo: str, log: str) -> SuiteRun:
             if rc in LOST:
                 out.lost.add(path)
             else:
-                found = parse_log(repo, "\n".join(block))
+                found = parse_log(repo, "\n".join([DJANGO_FILE + path, *block]))
                 # pytest's own tests run inner sessions whose results also appear in the log
                 out.tests[path] = {t: s for t, s in found.items() if t.startswith(path)}
         else:
@@ -198,8 +230,8 @@ class SuiteStage:
             raise StageError(f"{instance.instance_id}: no test passes at the base commit")
 
         run, log = measure(patched)
-        applied = "ASSAY_APPLY_FAILED" not in log
-        bad = newly_failing(stable, run)
+        applied = not apply_failed(log)
+        bad = newly_failing(stable, run) if applied else {}
         unconfirmed: list[str] = []
         if bad:  # a regression counts only if it shows again
             second, _ = measure(patched, sorted(bad))

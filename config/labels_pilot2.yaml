@@ -1,0 +1,14 @@
+# Tooling pilot on the six new repositories, two instances each (D-045). Order of the five runs:
+# labels, stages (1-2), diff (write_probes, then stage_run), judge_b1, judge_stage5.
+part: pilot_2
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+n_instances: null    # all of them
+k_candidates: 3      # distinct plausible patches per instance (after dedupe)
+reps: 2              # runs per patch; a test counts only if it behaves the same in every run
+timeout_s: 900       # per run; a gold timeout on E falls back to the official files
+seed: 20261206
+docker: docker
+memory: 2g           # per container; workers are measured from the engine's CPUs and memory
+cpus: "2"
+cache: runs/cache    # content-addressed, gitignored; makes the run resumable
+output: pilot_2

@@ -1,0 +1,37 @@
+{
+  "calls": {
+    "failed": 4,
+    "written": 97
+  },
+  "pairs": 74,
+  "usd": {
+    "django__django-10914": 0.1434,
+    "django__django-11099": 0.0994,
+    "django__django-11119": 0.1063,
+    "django__django-11206": 0.1117,
+    "django__django-11734": 0.0,
+    "django__django-12209": 0.0,
+    "django__django-13128": 0.1579,
+    "django__django-13551": 0.1481,
+    "django__django-13837": 0.1834,
+    "django__django-14752": 0.1528,
+    "django__django-15382": 0.1828,
+    "django__django-15732": 0.202,
+    "django__django-15957": 0.1999,
+    "django__django-16315": 0.195,
+    "matplotlib__matplotlib-14623": 0.0,
+    "matplotlib__matplotlib-23412": 0.2267,
+    "matplotlib__matplotlib-24570": 0.0881,
+    "matplotlib__matplotlib-25775": 0.1668,
+    "scikit-learn__scikit-learn-13135": 0.1358,
+    "scikit-learn__scikit-learn-14141": 0.0,
+    "scikit-learn__scikit-learn-14629": 0.1555,
+    "scikit-learn__scikit-learn-14710": 0.1787,
+    "sphinx-doc__sphinx-10673": 0.1619,
+    "sphinx-doc__sphinx-8721": 0.0,
+    "sphinx-doc__sphinx-9258": 0.1798,
+    "sphinx-doc__sphinx-9367": 0.0288,
+    "sphinx-doc__sphinx-9591": 0.1985,
+    "total": 3.4035
+  }
+}

@@ -32,6 +32,14 @@ def test_only_final_eval_touches_the_test_split() -> None:
     assert offenders == []
 
 
+def test_the_scan_covers_every_test_split_file() -> None:
+    folder = ROOT / "data" / ("split" + "s")
+    held_out = [
+        p.name for p in folder.glob("*.txt") if "dev" not in p.name and "pilot" not in p.name
+    ]
+    assert held_out and all(name.startswith("test" + "_ids") for name in held_out)
+
+
 def test_leakage_scan_sees_the_package() -> None:
     files = _code_files()
     assert Path("assay/data/swebench.py") in files

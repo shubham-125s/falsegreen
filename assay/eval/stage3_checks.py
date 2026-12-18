@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from assay.eval.fit_combiner import load_features, select_features
+from assay.eval.fit_combiner import evidence_rows, load_features, select_features
 from assay.eval.metrics import average_precision
 from assay.eval.peers import PeerPool
 from assay.eval.run import dev_pair_loader, labelled_rows
@@ -74,10 +74,11 @@ def main(config_path: Path = Path("config/stage3_checks.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
     comb = yaml.safe_load(Path(cfg["combiner"]).read_text("utf-8"))
     diff = yaml.safe_load(Path(cfg["diff"]).read_text("utf-8"))
-    labels = labelled_rows(Path(comb["labels"]))
     features = load_features(*map(Path, comb["stage_runs"]))
-    rows = [features[r.instance_id, r.submitter] for r in labels]
-    y, groups = [r.label for r in labels], [r.instance_id for r in labels]
+    fitted = evidence_rows(labelled_rows(Path(comb["labels"])), features)
+    rows = [x for _, x in fitted]
+    labels = [r for r, _ in fitted]
+    y, groups = [r.label for r, _ in fitted], [r.instance_id for r, _ in fitted]
     dump = json.loads((Path(cfg["combiner_run"]) / "outputs" / "models.json").read_text("utf-8"))
     models = {v: CrossFit.model_validate(m) for v, m in dump.items()}
     run_dir = new_run(cfg, comb["seed"])

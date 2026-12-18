@@ -1,0 +1,50 @@
+effects:
+- auc:
+  - null
+  - 0.7
+  margin: 0.1
+  name: H1 weak
+- auc:
+  - null
+  - 0.8
+  margin: 0.1
+  name: H1 good
+- auc:
+  - null
+  - 0.9
+  margin: 0.1
+  name: H1 strong
+- auc:
+  - 0.7
+  - 0.7
+  margin: 0.05
+  name: H2 no gain
+- auc:
+  - 0.7
+  - 0.8
+  margin: 0.05
+  name: H2 medium
+- auc:
+  - 0.7
+  - 0.9
+  margin: 0.05
+  name: H2 large
+labels: data/labels/dev.csv
+other_rates:
+  all_dev: 0.0404
+  mixed_test: 0.033
+resamples: 1000
+same_issue: 0.5
+seed: 20261206
+shared: 0.5
+sims: 400
+sizes:
+- issues: 49
+  k: 3
+  name: now
+- issues: 101
+  k: 3
+  name: cut (+58 test issues)
+- issues: 139
+  k: 3
+  name: plan (+100 test issues)

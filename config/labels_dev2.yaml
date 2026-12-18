@@ -1,0 +1,14 @@
+# The 28 new dev instances (docs/PREREGISTRATION.md, 2026-12-17).
+part: dev_2
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+n_instances: null    # all of them
+k_candidates: 3      # distinct plausible patches per instance (after dedupe)
+reps: 2              # runs per patch; a test counts only if it behaves the same in every run
+timeout_s: 900       # per run; a gold timeout on E falls back to the official files
+seed: 20261206
+docker: docker
+memory: 2g           # per container; workers are measured from the engine's CPUs and memory
+memory_by_repo: {matplotlib/matplotlib: 4g}   # pre-registration, 2026-12-17
+cpus: "2"
+cache: runs/cache    # content-addressed, gitignored; makes the run resumable
+output: dev_2

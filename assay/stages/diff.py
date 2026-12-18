@@ -41,11 +41,12 @@ class DiffStage:
         peers: Peers,
         signals: Sequence[str] = SIGNALS,
         probe_timeout_s: int = 60,
+        voters: int = 5,
     ) -> None:
         if not signals or not set(signals) <= set(SIGNALS):
             raise ValueError(f"signals must be among {SIGNALS}, got {signals}")
         self.writer, self.peers, self.signals = writer, peers, tuple(signals)
-        self.probe_timeout_s = probe_timeout_s
+        self.probe_timeout_s, self.voters = probe_timeout_s, voters
 
     def run(self, instance: Instance, candidate: Candidate, context: StageContext) -> StageResult:
         sandbox = context.sandbox
@@ -72,7 +73,7 @@ class DiffStage:
             return seen
 
         need_peers = {"issue", "consensus"} & set(self.signals)
-        voters = self.peers(instance, candidate) if need_peers else []
+        drawn = self.peers(instance, candidate) if need_peers else []
         rows: list[tuple[Probe, Result | None, Result | None, list[Result]]] = []
         dropped: Counter[str] = Counter()
         applied = True
@@ -84,7 +85,12 @@ class DiffStage:
                 applied = False
                 break
             shared = "consensus" in self.signals or not isinstance(batch[0], ChangeProbe)
-            others = [look(v.patch, batch) for v in voters] if shared else []
+            others: list[Observed] = []
+            for peer in drawn if shared else []:
+                if len(others) == self.voters:
+                    break
+                if (seen := look(peer.patch, batch)).applied:  # else the next one takes its place
+                    others.append(seen)
             for i, probe in enumerate(batch):
                 b, m = base.results[i], mine.results[i]
                 if b and m and b[0] == m[0] and b[0] in _BROKEN:
