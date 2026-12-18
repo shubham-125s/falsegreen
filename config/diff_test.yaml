@@ -1,0 +1,24 @@
+# The held-out set for the M7 run (D-058): the settings of config/diff_dev_all.yaml, which the
+# dev models were fitted on. Reads the pair list only, never the held-out label table.
+stages: [diff]
+diff:                # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16
+  model: global.moonshotai.kimi-k3.1   # on Amazon Bedrock (D-033)
+  max_usd: 5.0       # per run, the limit of budget.yaml; rerun until no call is left unsent
+  effort: low
+  max_tokens: 4000   # per call, thinking included
+  max_probes: 4      # per call
+  max_chars: 20000   # of the issue and of the patch
+  peers: 5           # other patches per candidate, drawn without looking at their result
+  peer_draws: 15     # a patch that does not apply is replaced by the next, up to this many
+  ignore_base_votes: true   # signal B, D-039 (pre-registration, 2026-12-16)
+  probe_timeout_s: 60
+labels: data/labels/held_out_pairs.csv   # pairs and statuses only: it has no label column
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206
+docker: docker
+memory: 2g
+memory_by_repo: {matplotlib/matplotlib: 4g}   # pre-registration, 2026-12-17
+cpus: "2"
+cache: runs/cache
+remove_images: true  # after the last pair of an instance: the laptop has about 11 GB free

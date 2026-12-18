@@ -17,7 +17,7 @@ from threading import Lock
 
 import yaml
 
-from assay.eval.run import LabelRow, PairLoader, dev_pair_loader, labelled_rows
+from assay.eval.run import PairLoader, PairRow, dev_pair_loader, pair_rows
 from assay.eval.verifiers import diff_stage, suite_stage
 from assay.runs import new_run, write_summary
 from assay.sandbox.batch import run_batch, workers_for
@@ -30,16 +30,16 @@ from assay.stages.suite import image_for, suite_executed
 Key = tuple[str, str, str]  # instance_id, repo, submitter
 
 
-def select_rows(rows: Sequence[LabelRow], instances: Sequence[str] | None) -> list[LabelRow]:
+def select_rows[R: PairRow](rows: Sequence[R], instances: Sequence[str] | None) -> list[R]:
     """Only the named instances; None means all."""
     if instances is None:
         return list(rows)
     if unknown := set(instances) - {r.instance_id for r in rows}:
-        raise ValueError(f"no labelled dev pair for {sorted(unknown)}")
+        raise ValueError(f"no labelled pair for {sorted(unknown)}")
     return [r for r in rows if r.instance_id in instances]
 
 
-def schedule(rows: Sequence[LabelRow]) -> list[Key]:
+def schedule(rows: Sequence[PairRow]) -> list[Key]:
     """Slow repo first, and one pair per instance per round: pairs of an instance share their
     base runs, so running them side by side would only make workers wait for each other."""
     rank: Counter[str] = Counter()
@@ -104,7 +104,7 @@ def run_stages(
 
 def main(config_path: Path = Path("config/stages_dev.yaml")) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
-    rows = select_rows(labelled_rows(Path(cfg["labels"])), cfg.get("instances"))
+    rows = select_rows(pair_rows(Path(cfg["labels"])), cfg.get("instances"))
     run_dir = new_run(cfg, cfg["seed"])
     docker = DockerSandbox.from_config(cfg)
     sb = CachedSandbox(docker, Path(cfg["cache"]), docker.version, suite_executed)

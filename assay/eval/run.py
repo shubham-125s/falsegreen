@@ -32,12 +32,27 @@ from assay.runs import new_run, write_summary
 PairLoader = Callable[[str, str, str], Pair]  # (instance_id, repo, submitter) -> Pair
 
 
-class LabelRow(BaseModel):
+class PairRow(BaseModel):
     model_config = ConfigDict(frozen=True)
     instance_id: str
     repo: str
     submitter: str
+
+
+class LabelRow(PairRow):
     label: int
+
+
+def pair_rows(table: Path) -> list[PairRow]:
+    """The labelled pairs of a label table or of a pair list, without their labels: what the
+    stage runners need. The held-out set has a pair list only (D-058)."""
+    with table.open(encoding="utf-8", newline="") as f:
+        rows = [
+            PairRow(instance_id=r["instance_id"], repo=r["repo"], submitter=r["submitter"])
+            for r in csv.DictReader(f)
+            if r["status"] == "labelled"
+        ]
+    return sorted(rows, key=lambda r: (r.instance_id, r.submitter))
 
 
 def labelled_rows(labels_csv: Path) -> list[LabelRow]:

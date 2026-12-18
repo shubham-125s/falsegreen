@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml
 
 from assay.eval import final
 from assay.eval.verifiers import Pair, Prediction
@@ -74,3 +76,30 @@ def test_refuses_uncommitted_changes(tmp_path: Path, monkeypatch: pytest.MonkeyP
 def test_every_system_has_a_verifier() -> None:
     made = final.systems(Path("config/verifier_stages.yaml"))
     assert {"b0", "b1", *[s for g in final.GROUPS.values() for s in g]} <= set(made)
+
+
+@pytest.mark.parametrize(
+    ("test", "dev"),
+    [
+        ("stages_test", "stages_dev_all"),
+        ("diff_test", "diff_dev_all"),
+        ("judge_stage5_test", "judge_stage5_all"),
+        ("judge_b1_test", "judge_b1_all"),
+    ],
+)
+def test_test_stage_configs_keep_the_settings_the_models_were_fitted_with(
+    test: str, dev: str
+) -> None:
+    def load(name: str) -> dict[str, Any]:
+        cfg: dict[str, Any] = yaml.safe_load(Path(f"config/{name}.yaml").read_text("utf-8"))
+        for key in ("diff", "judge"):
+            cfg.get(key, {}).pop("max_usd", None)  # test runs pay, dev replays: D-058
+        return cfg
+
+    t, d = load(test), load(dev)
+    assert t.pop("labels") == "data/labels/held_out_pairs.csv"  # the pair list, never the labels
+    d.pop("labels")
+    if "evidence_from" in d:
+        assert t.pop("evidence_from") == "config/stages_test.yaml"
+        d.pop("evidence_from")
+    assert t == d

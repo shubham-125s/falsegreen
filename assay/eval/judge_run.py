@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from assay.eval.run import dev_pair_loader, labelled_rows
+from assay.eval.run import dev_pair_loader, pair_rows
 from assay.eval.stage_run import select_rows
 from assay.eval.verifiers import (
     Pair,
@@ -60,7 +60,7 @@ def judge_all(
 
 def main(config_path: Path) -> None:
     cfg = yaml.safe_load(config_path.read_text("utf-8"))
-    rows = select_rows(labelled_rows(Path(cfg["labels"])), cfg.get("instances"))
+    rows = select_rows(pair_rows(Path(cfg["labels"])), cfg.get("instances"))
     load = dev_pair_loader(Path(cfg["dataset"]), Path(cfg["experiments"]))
     pairs = [load(r.instance_id, r.repo, r.submitter) for r in rows]
     run_dir = new_run({**cfg, "prompt_version": PROMPT_VERSION}, cfg["seed"])

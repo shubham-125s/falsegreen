@@ -7,6 +7,7 @@ import pytest
 from assay.data import pilot
 from assay.data.models import Candidate, Gold, Instance
 from assay.data.pilot import label_instance, pick
+from assay.eval.run import pair_rows
 from assay.sandbox.docker import RunResult
 
 INST = Instance(
@@ -175,3 +176,18 @@ def test_the_dev_job_refuses_to_write_the_held_out_table(tmp_path: Path) -> None
     cfg.write_text("output: held_out\n", "utf-8")
     with pytest.raises(ValueError, match="held-out"):
         pilot.main(cfg)
+
+
+def test_the_pair_list_has_no_label_and_gives_the_stage_runners_their_pairs(
+    tmp_path: Path,
+) -> None:
+    def row(sub: str, status: str, label: int | None) -> pilot.Row:
+        return pilot.Row(
+            instance_id="i", repo="r", submitter=sub, group_size=1, e_mode="extended",
+            status=status, label=label, broken=["t"], official_agree=False, seconds=1.0,
+        )  # fmt: skip
+
+    rows = [row("b", "labelled", 1), row("a", "labelled", 0), row("c", "timeout", None)]
+    path = pilot.write_pairs(rows, tmp_path / "pairs.csv")
+    assert path.read_text("utf-8").splitlines()[0] == "instance_id,repo,submitter,status"
+    assert [r.submitter for r in pair_rows(path)] == ["a", "b"]  # labelled only, sorted

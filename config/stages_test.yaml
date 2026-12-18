@@ -1,0 +1,16 @@
+# The held-out set for the M7 run (D-058): the settings of config/stages_dev_all.yaml, which the
+# dev models were fitted on. Reads the pair list only, never the held-out label table.
+labels: data/labels/held_out_pairs.csv   # pairs and statuses only: it has no label column
+dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
+experiments: data/raw/experiments
+seed: 20261206
+timeout_s: 3600      # per run; the slowest trial run took 991 s alone on the machine
+file_timeout_s: 300  # per test file
+retry_timeout_s: 1500  # files that hit the limit above run again alone (3 at most were lost)
+jobs: 2              # test files at a time, one per container CPU
+base_runs: 2         # a test counts only if it passes in every base run
+docker: docker
+memory: 2g
+memory_by_repo: {matplotlib/matplotlib: 4g}   # pre-registration, 2026-12-17
+cpus: "2"
+cache: runs/cache
