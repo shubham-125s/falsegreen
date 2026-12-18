@@ -1,0 +1,12 @@
+{
+  "instances": 78,
+  "pairs": 223,
+  "verdicts": {
+    "reject": 28,
+    "review": 192,
+    "trust": 3
+  },
+  "verifier": "cascade",
+  "without_evidence": 0,
+  "wrong": 9
+}

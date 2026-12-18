@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="330" viewBox="0 0 360 330" font-family="sans-serif" font-size="12">
+<rect width="360" height="330" fill="#ffffff"/>
+<text x="180.0" y="22" text-anchor="middle" font-size="14">Precision-recall: b1</text>
+<rect x="60" y="40" width="240" height="240" fill="none" stroke="#888"/>
+<text x="60.0" y="296" text-anchor="middle">0.0</text>
+<text x="52" y="284.0" text-anchor="end">0.0</text>
+<text x="180.0" y="296" text-anchor="middle">0.5</text>
+<text x="52" y="164.0" text-anchor="end">0.5</text>
+<text x="300.0" y="296" text-anchor="middle">1.0</text>
+<text x="52" y="44.0" text-anchor="end">1.0</text>
+<text x="180.0" y="316" text-anchor="middle">recall</text>
+<text x="18" y="160.0" text-anchor="middle" transform="rotate(-90 18 160.0)">precision</text>
+<polyline points="60.0,270.3 300.0,270.3" fill="none" stroke="#999" stroke-dasharray="4 3"/>
+<polyline points="86.7,253.3 140.0,253.3 140.0,257.5 166.7,252.6 166.7,254.1 166.7,255.4 166.7,256.0 193.3,252.1 193.3,252.7 220.0,248.7 220.0,250.0 220.0,250.6 220.0,251.2 220.0,251.8 220.0,252.8 220.0,253.3 220.0,255.2 220.0,255.6 246.7,254.9 246.7,256.0 273.3,261.0 300.0,267.1 300.0,270.1 300.0,270.3" fill="none" stroke="#1f5fa8" stroke-width="2"/>
+<circle cx="86.7" cy="253.3" r="3.5" fill="#1f5fa8"/>
+<circle cx="140.0" cy="253.3" r="3.5" fill="#1f5fa8"/>
+<circle cx="140.0" cy="257.5" r="3.5" fill="#1f5fa8"/>
+<circle cx="166.7" cy="252.6" r="3.5" fill="#1f5fa8"/>
+<circle cx="166.7" cy="254.1" r="3.5" fill="#1f5fa8"/>
+<circle cx="166.7" cy="255.4" r="3.5" fill="#1f5fa8"/>
+<circle cx="166.7" cy="256.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="193.3" cy="252.1" r="3.5" fill="#1f5fa8"/>
+<circle cx="193.3" cy="252.7" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="248.7" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="250.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="250.6" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="251.2" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="251.8" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="252.8" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="253.3" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="255.2" r="3.5" fill="#1f5fa8"/>
+<circle cx="220.0" cy="255.6" r="3.5" fill="#1f5fa8"/>
+<circle cx="246.7" cy="254.9" r="3.5" fill="#1f5fa8"/>
+<circle cx="246.7" cy="256.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="273.3" cy="261.0" r="3.5" fill="#1f5fa8"/>
+<circle cx="300.0" cy="267.1" r="3.5" fill="#1f5fa8"/>
+<circle cx="300.0" cy="270.1" r="3.5" fill="#1f5fa8"/>
+<circle cx="300.0" cy="270.3" r="3.5" fill="#1f5fa8"/>
+</svg>
