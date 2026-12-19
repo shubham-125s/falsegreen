@@ -3,14 +3,14 @@
 Usage: `uv run python -m assay.eval.final` (config/final.yaml). It runs once: it refuses a tree
 with uncommitted changes, and any earlier final run. Every system is scored from the committed
 test stage runs that config/verifier_test.yaml names (replays at max_usd 0, so no model call is
-paid here), then compared with the pre-registered baselines; the rule decides H1 to H3.
+paid here), then compared with B0; the rule decides H1. H2 and H3 are not tested (D-060): stage 3
+and the judges were dropped for cost before any test label was seen.
 
-Calibration (D-057, Platt): every combiner is an L2 logistic regression fitted on dev, and the
-cascade's escalated pairs use the judge's P(wrong) recalibrated with one slope and one
-intercept. Both are Platt scaling, so no further step comes after them. B1 is used as stated.
+Calibration (D-057, Platt): every combiner is an L2 logistic regression fitted on dev. That is
+Platt scaling, so no further step comes after it.
 
 Writes runs/<id>/systems/<system>/ (one eval run each, with its report) and
-runs/<id>/report/comparisons.md; summary.json holds the three decisions.
+runs/<id>/report/comparisons.md; summary.json holds the decision.
 """
 
 from __future__ import annotations
@@ -41,26 +41,11 @@ HYPOTHESES = ("h1", "h2", "h3")
 LABELS = Path("data/labels/held_out.csv")  # written by assay.data.held_out_labels only
 PAIRS = Path("data/labels/held_out_pairs.csv")  # the same pairs, without labels (D-058)
 
-# baseline -> systems compared with it; the pairs of compare.HYPOTHESES are primary
-GROUPS = {
-    "b0": ["stages12", "stage1", "stage2", "stage3"],
-    "stages12": ["stages123", "stages12_change", "stages12_consensus", "stages12_issue"],
-    "b1": ["cascade", "judge_cal", "stage5", "stages12_judge"],
-}
-STAGE_VARIANTS = [
-    "stages12", "stage1", "stage2", "stage3", "stages123", "stages12_change",
-    "stages12_consensus", "stages12_issue", "judge_cal", "stages12_judge",
-]  # fmt: skip
+STAGE_VARIANTS = ["stages12", "stage1", "stage2"]  # all compared with b0; stages12 decides H1
 
 
 def systems(models: Path) -> dict[str, Callable[[], v.Verifier]]:
-    return {
-        "b0": v.B0,
-        "b1": partial(v.b1, models),
-        "cascade": partial(v.cascade, models),
-        "stage5": partial(v.stage5, models),
-        **{n: partial(v.stages_verifier, n, models) for n in STAGE_VARIANTS},
-    }
+    return {"b0": v.B0, **{n: partial(v.stages_verifier, n, models) for n in STAGE_VARIANTS}}
 
 
 def earlier_final(root: Path) -> Path | None:
@@ -74,16 +59,14 @@ def earlier_final(root: Path) -> Path | None:
 def container_misses(verifier: object) -> int:
     """Container runs a verifier executed instead of replaying them from the cache."""
     sandbox = getattr(getattr(verifier, "context", None), "sandbox", None)
-    inner = [getattr(verifier, a) for a in ("cheap", "full") if hasattr(verifier, a)]  # Cascade
-    return int(getattr(sandbox, "misses", 0)) + sum(container_misses(i) for i in inner)
+    return int(getattr(sandbox, "misses", 0))
 
 
-def evidence(models: Path, router: Path = Path("config/router.yaml")) -> list[str]:
-    """Every run the scores come from: models, thresholds, evidence and what it replays."""
+def evidence(models: Path) -> list[str]:
+    """Every run the scores come from: models, evidence and what it replays."""
     cfg = yaml.safe_load(models.read_text("utf-8"))
     replayed = [r for runs in cfg.get("replayed_runs", {}).values() for r in runs]
-    run = yaml.safe_load(router.read_text("utf-8"))["run"]
-    return sorted({cfg["combiner_run"], run, *cfg["evidence_runs"].values(), *replayed})
+    return sorted({cfg["combiner_run"], *cfg["evidence_runs"].values(), *replayed})
 
 
 def uncommitted(paths: Sequence[str]) -> list[str]:
@@ -116,7 +99,7 @@ def run_final(
         raise SystemExit(f"commit the runs the scores come from first: {missing}")
     # Every score before the run exists: a failure here leaves no final run and reads no label.
     rows = pair_rows(pairs)
-    order = ["b0", "b1", *[s for group in GROUPS.values() for s in group]]
+    order = ["b0", *STAGE_VARIANTS]
     built = {n: make[n]() for n in order}
     scored = {n: predict_all(built[n], rows, load_pair, root / "ledger.jsonl") for n in order}
     # a container run missing from the cache was run again here, not taken from the evidence runs
@@ -135,22 +118,17 @@ def run_final(
         write_eval(sub, name, scored[name], truth)
         write_report(sub, cfg, name)
         names[sub] = name
-    texts: list[str] = []
-    summary: dict[str, dict[str, Any]] = {}
-    for base, others in GROUPS.items():
-        at = run_dir / "systems"
-        text, got = comparison(names, at / base, [at / s for s in others], cfg, "test")
-        texts.append(text)
-        summary[base] = got
+    base, *others = names
+    text, compared = comparison(names, base, others, cfg, "test")
     (run_dir / "report").mkdir()
-    (run_dir / "report" / "comparisons.md").write_text("\n".join(texts), "utf-8")
-    decisions = {h: g[h] for g in summary.values() for h in HYPOTHESES if h in g}
+    (run_dir / "report" / "comparisons.md").write_text(text, "utf-8")
+    decisions = {h: compared.get(h, "not tested") for h in HYPOTHESES}
     sample = {
         "instances": len({r.instance_id for r in truth}),
         "pairs": len(truth),
         "wrong": sum(r.label for r in truth),
     }  # reported with every decision, inconclusive ones above all (Hypotheses)
-    write_summary(run_dir, {**decisions, **sample, "comparisons": summary})
+    write_summary(run_dir, {**decisions, **sample, "comparisons": compared})
     return run_dir
 
 

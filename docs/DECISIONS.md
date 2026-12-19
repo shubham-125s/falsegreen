@@ -462,3 +462,12 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
   - Tests: H2's decision is checked; every system is a registered verifier with a fitted model; `config/final.yaml` keeps the metric settings of `config/eval_dev_all.yaml`.
   - The run-once guard reads an empty `config.yaml` as no final run. It still sees this machine's `runs/` only: kept, with a `shortcut:` comment, because the final run happens on the laptop after every run is synced.
   - Stages 1-2 rescore from the container cache: a container run missing from it stops the final run after scoring, before the run exists and before any label is read (`final.container_misses`). Copy `runs/cache` from the machines first.
+
+## D-060 The M7 run tests H1 only
+- Date: 2026-12-19, while the held-out labelling was running and before any test label or test stage result was seen. The human's decision: "H1 only, drop stage 3".
+- **Why:** AWS showed $11.82 of credits left (`aws freetier get-account-plan-state`, possibly without the last day's charges), on a paid plan that charges the card once they are used up. `config/budget.yaml` is a cap on model spending, not money available; model calls on Bedrock and machines are on the same AWS bill. Estimates for what was left: labelling $4, stages 1-2 $4, both judges $9-10, stage 3 $11-17.
+- **Dropped on the test set:** stage 3 (H2), and B1, stage 5 and the cascade (H3). No model call is needed for M7 any more. H2 and H3 are reported as not tested, with their dev readings (D-052, `docs/RESULTS.md`).
+- **Kept:** H1 exactly as pre-registered, with its 98.33% interval; stage 1 and stage 2 alone as ablations. Both come from the same stage 1-2 run, so they cost nothing more.
+- **Chance of a clear H1** at this size (`runs/20261217T180507Z-ce44a7`, 101 instances, across its three rates of wrong patches): "supported" in 36-46% of simulated test sets if stages 1-2 have a ROC-AUC of 0.7, 68-83% at 0.8, 95-99% at 0.9. These accuracies are assumptions.
+- **Code:** `final.py` scores b0, stages12, stage1 and stage2, and writes `not tested` for H2 and H3. Verifiers, models, the router and `diff_test.yaml`, `judge_*_test.yaml` stay in the repository, unused by M7.
+- **A cost mistake:** the labelling runs one container (2 CPUs) on a 16-CPU `c5.4xlarge` at about $0.25 an hour; a `c5.xlarge` costs about $0.075. It was not switched midway, to keep one kind of machine for all held-out labels (timeouts depend on the host, D-021).

@@ -171,7 +171,7 @@ def write_report(run_dir: Path, cfg: dict[str, Any], verifier: str) -> Path:
     lines = [
         f"# Evaluation report: {verifier} on {cfg.get('split', 'dev')}",
         "",
-        "The single M7 run on the test split; H1 to H3 are decided in its comparisons."
+        "The single M7 run on the test split; H1 is decided in its comparisons."
         if cfg.get("split") == "test"
         else "Dev figures are development numbers. H1 to H3 are decided only on the single M7 "
         "run on the test split (docs/PREREGISTRATION.md).",
