@@ -94,7 +94,7 @@ def comparison(
         f"# Comparison with {names[base]} on {split}",
         "",
         "Differences are system minus baseline, from the same bootstrap draws over instances.",
-        "The single M7 run on the test split decides H1 to H3."
+        "The single M7 run on the test split decides H1; H2 and H3 are not tested (D-060)."
         if split == "test"
         else "Development figures: the hypotheses are decided only on the M7 test run.",
         "",
