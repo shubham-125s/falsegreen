@@ -62,12 +62,13 @@
 - M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
 - Hardening after the review (D-053): gaps per stage, the router names its escalated variant (refitted, same thresholds, `runs/20261218T150940Z-dbc8dd`, D-054), missing tests added; reviewed, nothing blocking.
 - Relabelling of sympy-13480 and sympy-13551 done (D-055): all 6 labels stay 0, the refit is unchanged (combiner refitted byte-identically).
-- Built, not yet run: the blind held-out labelling job (D-056), the test stage configs with a label-free pair list (D-058), the final run `assay/eval/final.py` with Platt calibration (D-057), each reviewed (D-059). Branches `m7-relabel` → `m7-test-labels` → `m7-final` → `m7-relabel-refit`, not merged.
+- Built, not yet run: the test stage configs with a label-free pair list (D-058), the final run `assay/eval/final.py` with Platt calibration (D-057), each reviewed (D-059). All merged into `main`.
 - **M7 tests H1 only** (D-060, the human's decision for cost, before any test label was seen): no stage 3, B1, stage 5 or cascade on the test set, so no more model calls.
-- Not done for M7 yet: the held-out labels (running on EC2 since 2026-12-18), stages 1-2 on them (about $4 of EC2), `config/verifier_test.yaml`, the one M7 run.
+- Held-out labels done, blind (`runs/20261218T192502Z-6ddfc9`): 113 instances, 107 with a plausible candidate, 315 pairs: 293 `labelled` (on 104 instances), 13 `apply_failed`, 9 `gold_broken`. Only counts per status were looked at; `data/labels/held_out.csv` stays unopened until the M7 run.
+- Not done for M7 yet: stages 1-2 on the held-out pairs (about $4 of EC2), `config/verifier_test.yaml`, the one M7 run.
 
 ## Blocked / questions for the human
-- None open. The paid step still ahead (stages 1-2 on the test set, about $4 of EC2) needs approval. AWS credits on 2026-12-19: $11.82, possibly without the last day's charges; the card is charged after that.
+- None open. The paid step still ahead (stages 1-2 on the test set, about $4 of EC2) needs approval. AWS credits read on 2026-12-20: $9.58, possibly without the last charges; the card is charged after that.
 
 ## Budget
 LLM spend: $19.23 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033), probably slightly too low (D-040). Session of 2026-12-18 (refit): $0.00, all replies replayed. Before it: $7.35 (pilot $1.93, new dev $5.42). About $26 to $27 is projected for the test instances, which leaves about $4.
@@ -88,7 +89,7 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Bring in the held-out labels (counts per status only), then ask for stages 1-2 on EC2, then `config/verifier_test.yaml` and the M7 run. The order is in `m7-run/stages12.md`.
+1. Merge `m7-test-runs` into `main`, then ask for stages 1-2 on EC2, then `config/verifier_test.yaml` and the M7 run. The order is in `m7-run/stages12.md`.
 2. Open the session in `falsegreen/falsegreen`. All work is on `main`, local only; push `main` or keep the laptop's copy safe.
 3. The held-out labelling machine must run a bundle of `m7-final` or later: only that code writes `data/labels/held_out_pairs.csv`, which the test stage runs read (D-058, D-059).
 4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
