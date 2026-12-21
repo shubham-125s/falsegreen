@@ -176,6 +176,7 @@ def test_test_stage_configs_keep_the_settings_the_models_were_fitted_with(
         cfg: dict[str, Any] = yaml.safe_load(Path(f"config/{name}.yaml").read_text("utf-8"))
         for key in ("diff", "judge"):
             cfg.get(key, {}).pop("max_usd", None)  # test runs pay, dev replays: D-058
+        cfg.pop("remove_images", None)  # disk housekeeping, no effect on results: D-061
         return cfg
 
     t, d = load(test), load(dev)
