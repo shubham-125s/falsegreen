@@ -14,3 +14,4 @@ memory: 2g
 memory_by_repo: {matplotlib/matplotlib: 4g}   # pre-registration, 2026-12-17
 cpus: "2"
 cache: runs/cache
+remove_images: true  # after the last pair of an instance: the first run filled its 150 GB disk (D-061)
