@@ -1,0 +1,11 @@
+# The M7 run's models (config/final.yaml; D-058, D-060, D-061): the dev models of
+# config/verifier_stages.yaml unchanged, scored on the held-out pairs. H1 only, so only stages 1-2.
+stages: config/stages_test.yaml
+combiner_run: runs/20261218T123304Z-4e48eb  # the dev fit, as in config/verifier_stages.yaml
+evidence_runs:       # the held-out stage 1-2 rerun (D-061): every pair has evidence
+  static: runs/20261221T180139Z-e015b9
+  suite: runs/20261221T180139Z-e015b9
+variants:
+  stages12: [static, suite]
+  stage1: [static]
+  stage2: [suite]
