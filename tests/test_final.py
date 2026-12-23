@@ -198,3 +198,15 @@ def test_the_runs_the_scores_come_from_include_models_and_replays() -> None:
     assert {cfg["combiner_run"], *cfg["evidence_runs"].values()} <= set(got)
     assert set(cfg["replayed_runs"]["diff"]) <= set(got)
     assert final.uncommitted(got) == []  # the dev runs are all committed
+
+
+def test_the_test_models_are_the_dev_models_with_test_evidence() -> None:
+    t = yaml.safe_load(Path("config/verifier_test.yaml").read_text("utf-8"))
+    d = yaml.safe_load(Path("config/verifier_stages.yaml").read_text("utf-8"))
+    assert t["combiner_run"] == d["combiner_run"]
+    assert t["stages"] == "config/stages_test.yaml"
+    assert {n: t["variants"][n] for n in final.STAGE_VARIANTS} == {
+        n: d["variants"][n] for n in final.STAGE_VARIANTS
+    }
+    assert set(t["evidence_runs"]) == {"static", "suite"}
+    assert final.uncommitted(final.evidence(Path("config/verifier_test.yaml"))) == []
