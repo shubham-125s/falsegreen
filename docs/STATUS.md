@@ -1,6 +1,6 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M7, preparation: the refit on old and new dev, its ablation and two reviews are done (D-051 to D-054); the paid steps are next
+**Current milestone:** M7 done: the single test run supports H1 (`runs/20261224T063428Z-40bb20`); M8 (packaging) is next
 **Last session:** 2026-12-18, branches `m7-refit`, `m7-ablation`, `m7-hardening`, `m7-hardening-2`, all merged into `main` (local, not pushed): the refit on old and new dev, the M5 ablation on it, two independent reviews and their fixes; $0 of model calls
 
 ## Done
@@ -59,22 +59,22 @@
   - Fit `runs/20261218T123304Z-4e48eb`, thresholds `runs/20261218T125039Z-0fdc48` in `config/router.yaml`: 79 of 223 pairs escalated, 8 of 9 wrong; 39.7% of B1's cost. Cascade on dev `runs/20261218T125054Z-67f4d9`: 3 trust, 192 review, 28 reject, no wrong patch trusted.
   - M5 ablation on `dev_all` (D-052), comparison `runs/20261218T132031Z-f3699f`: no stage 3 variant beats stages 1-2 on dev; `stages123` -0.058 [-0.260, +0.049]; stage 3 alone ranks wrong patches below correct ones (ROC-AUC 0.275). The H2 rule on dev reads "refuted" (development only).
   - Fold seeds `runs/20261218T124323Z-ff65bc`: the fold seed moves dev PR-AUC of `stages12` between 0.21 and 0.49 (0.23 to 0.49 for the fits on all 223 pairs); leaving out django-15732's 3 pairs has no direction.
-- M7 acceptance: not started (`make report` over all tables, the check that every number in `docs/RESULTS.md` is in a run summary, the list of deviations).
+- M7 acceptance: results in `docs/RESULTS.md` with every figure tied to a run; `uv run python -m assay.eval.numbers` checks every number against the runs its section cites (11 hand-derived dev counts listed in it); deviations listed in RESULTS. Not done: a `make report` that rebuilds the hand-written RESULTS tables, and a failure taxonomy beyond the test examples in RESULTS.
 - Hardening after the review (D-053): gaps per stage, the router names its escalated variant (refitted, same thresholds, `runs/20261218T150940Z-dbc8dd`, D-054), missing tests added; reviewed, nothing blocking.
 - Relabelling of sympy-13480 and sympy-13551 done (D-055): all 6 labels stay 0, the refit is unchanged (combiner refitted byte-identically).
 - Built, not yet run: the test stage configs with a label-free pair list (D-058), the final run `assay/eval/final.py` with Platt calibration (D-057), each reviewed (D-059). All merged into `main`.
 - **M7 tests H1 only** (D-060, the human's decision for cost, before any test label was seen): no stage 3, B1, stage 5 or cascade on the test set, so no more model calls.
 - Held-out labels done, blind (`runs/20261218T192502Z-6ddfc9`): 113 instances, 107 with a plausible candidate, 315 pairs: 293 `labelled` (on 104 instances), 13 `apply_failed`, 9 `gold_broken`. Only counts per status were looked at; `data/labels/held_out.csv` stays unopened until the M7 run.
-- Not done for M7 yet: stages 1-2 on the held-out pairs (about $4 of EC2), `config/verifier_test.yaml`, the one M7 run.
+- **M7 run** `runs/20261224T063428Z-40bb20` (once, D-015): 104 instances, 293 pairs, 10 wrong. Stages 1-2 against B0 in PR-AUC +0.298 [+0.025, +0.817] (98.33%): **H1 supported**. H2, H3 not tested (D-060). Stage 2 alone did better than stages 1-2 (exploratory). Evidence: rerun `runs/20261221T180139Z-e015b9` after the first test stage run filled its disk (D-061). Tag `final-config` marks the commit it ran from.
 
 ## Blocked / questions for the human
-- None open. The paid step still ahead (stages 1-2 on the test set, about $4 of EC2) needs approval. AWS credits read on 2026-12-20: $9.58, possibly without the last charges; the card is charged after that.
+- None open. No paid step is left. AWS credits are $0.00, so any AWS cost goes to the card; only the backup bucket remains (under 1 cent a month).
 
 ## Budget
 LLM spend: $19.23 of $50.00 in `runs/ledger.jsonl`, at assumed prices (D-033), probably slightly too low (D-040). Session of 2026-12-18 (refit): $0.00, all replies replayed. Before it: $7.35 (pilot $1.93, new dev $5.42). About $26 to $27 is projected for the test instances, which leaves about $4.
 EC2 in the M7 data session (2026-12-16 to 2026-12-18), Spot `c5.4xlarge` and one `m6i.4xlarge`, estimated from hours and Spot prices, not from the bill: about $4.07 (pilot about $2.47, new dev labels and stages 1-2 about $1.05, a wasted stage 3 machine about $0.42, stage 3 about $0.13).
 Backup, keep after M7: bucket `assay-backup-17d72b13` (us-east-1, private, versioned, no expiry) holds `runs/cache/` (3768 files), `.cache/llm/` (876 files) and `data/raw/experiments/` (8762 files) as of 2026-12-18; refresh with `aws s3 sync <folder> s3://assay-backup-17d72b13/<folder> --profile falsegreen`.
-AWS resources left by the M7 data session (none by the refit): bucket `assay-pilot-d00e982d673e2ab7` (private, no policy, objects expire after 14 days) and security group `assay-m7`; delete both when M7 is done.
+AWS resources: the pilot bucket and security group `assay-m7` were deleted on 2026-12-24; nothing else is running. EC2 for the M7 test runs is not itemised here: it was paid from credits, then the card.
 
 ## Known limitations
 - Labels are a lower bound on "wrong": breakage outside E's directories is not seen.
@@ -89,9 +89,9 @@ AWS resources left by the M7 data session (none by the refit): bucket `assay-pil
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. Merge `m7-test-runs` into `main`, then ask for stages 1-2 on EC2, then `config/verifier_test.yaml` and the M7 run. The order is in `m7-run/stages12.md`.
+1. M8: packaging (README, technical report). Read `prompts/M8.md`.
 2. Open the session in `falsegreen/falsegreen`. All work is on `main`, local only; push `main` or keep the laptop's copy safe.
-3. The held-out labelling machine must run a bundle of `m7-final` or later: only that code writes `data/labels/held_out_pairs.csv`, which the test stage runs read (D-058, D-059).
+3. The test split has been used: no further run on it counts as confirmatory.
 4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
 5. Keep `runs/cache/`, `.cache/llm/` and `data/raw/experiments/`: every container result and model reply so far.
 
