@@ -1,6 +1,6 @@
 # Threat model
 
-falsegreen runs code and reads text it did not write: issue text, candidate patches and repository files are untrusted data (CLAUDE.md, rule 5). This file lists what can go wrong, what guards against it, and what is not covered.
+falsegreen runs code and reads text it did not write: issue text, candidate patches and repository files are untrusted data (CONTRIBUTING.md, rule 5). This file lists what can go wrong, what guards against it, and what is not covered.
 
 | threat | guard | what is not covered |
 |---|---|---|

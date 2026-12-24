@@ -1,13 +1,9 @@
-import json
-
 from falsegreen import explainer
 
 
-def test_the_video_data_and_the_hero_are_built_from_the_committed_runs() -> None:
-    d = explainer.build()
-    rerun = "rerun: uv run python -m falsegreen.explainer"
-    assert json.loads(explainer.DATA.read_text("utf-8")) == d, rerun
-    assert explainer.HERO.read_text("utf-8") == explainer.hero(d), rerun
+def test_the_hero_is_built_from_the_committed_runs() -> None:
+    hero = explainer.hero(explainer.build())
+    assert explainer.HERO.read_text("utf-8") == hero, "rerun: uv run python -m falsegreen.explainer"
 
 
 def test_the_ranks_and_counts_are_consistent() -> None:

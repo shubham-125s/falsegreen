@@ -482,3 +482,7 @@ Format: `## D-NNN title`, then Context, Options, Decision, Consequences (2-5 lin
 ## D-062 Assay is renamed falsegreen
 
 - Date: 2026-12-24. The package `assay/` became `falsegreen/`, and docs and commands now say falsegreen. Entries above, `docs/PREREGISTRATION.md`, `prompts/` and `runs/` keep the old name as written. Sandbox markers (`ASSAY_*`), `HARNESS_VERSION = "assay-sandbox-2"`, the temp file names in sandbox scripts, the container prefix `assay-` and the User-Agent stay unchanged, because they are part of cache keys or recorded outputs; no number or run changes.
+
+## D-063 The public repository holds the project, not the working files
+
+- Date: 2026-12-24. Before the repository is made public, the assistant's working files (CLAUDE.md, `.claude/`, HOW_TO_USE.md, `prompts/`, docs/STATUS.md, docs/ROADMAP.md) leave the repository; entries above that cite them keep their wording, and the rules they held are in CONTRIBUTING.md under the same numbers. The explainer video and its Remotion project are removed too; the README keeps the animated hero (docs/img/hero.svg), still built from the committed runs by `python -m falsegreen.explainer`.

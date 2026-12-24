@@ -1,9 +1,8 @@
-"""Data and hero image for "The Green That Lies" (M8 explainer).
+"""The README's hero image, "The Green That Lies" (M8).
 
 Run: `uv run python -m falsegreen.explainer`. Reads only committed runs and writes
-video/public/falsegreen.json, the single data file that both docs/img/hero.svg (written here)
-and the Remotion video in video/ read. Nothing in the video or the SVG is typed by hand: every
-count, rank and test name comes from this file.
+docs/img/hero.svg. Nothing in the SVG is typed by hand: every count, rank and test name comes
+from `build()`.
 
 Sources: the single M7 run `runs/20261224T063428Z-40bb20` (labels and P(wrong) of stages 1-2,
 the pre-registered primary system, and of B0) and its stage 1-2 evidence run
@@ -22,7 +21,6 @@ from typing import Any
 
 RUN = Path("runs/20261224T063428Z-40bb20")
 EVIDENCE = Path("runs/20261221T180139Z-e015b9/outputs/stages.jsonl")
-DATA = Path("video/public/falsegreen.json")
 HERO = Path("docs/img/hero.svg")
 FOCUS = ("sympy__sympy-12489", "20250430_zencoder_ai")  # the patch `falsegreen.demo` shows
 FALSE_ALARMS = 0.10  # the pre-registered operating point (recall at 10% false alarms)
@@ -277,11 +275,8 @@ def hero(d: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    d = build()
-    DATA.parent.mkdir(parents=True, exist_ok=True)
-    DATA.write_text(json.dumps(d, indent=1) + "\n", "utf-8", newline="\n")
-    HERO.write_text(hero(json.loads(DATA.read_text("utf-8"))), "utf-8", newline="\n")
-    print(DATA, HERO)
+    HERO.write_text(hero(build()), "utf-8", newline="\n")
+    print(HERO)
 
 
 if __name__ == "__main__":
