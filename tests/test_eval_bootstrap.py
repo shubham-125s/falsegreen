@@ -5,7 +5,7 @@ from collections import Counter
 
 import pytest
 
-from assay.eval import bootstrap as bs
+from falsegreen.eval import bootstrap as bs
 
 
 def test_percentile_interpolates_linearly() -> None:

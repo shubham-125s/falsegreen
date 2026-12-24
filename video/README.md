@@ -4,7 +4,7 @@ This folder holds the Remotion project that renders `docs/media/falsegreen.mp4` 
 It is kept apart from the Python package.
 
 All numbers, ranks and test names come from `public/falsegreen.json`.
-`uv run python -m assay.explainer` (run from the repo root) writes that file from the committed runs.
+`uv run python -m falsegreen.explainer` (run from the repo root) writes that file from the committed runs.
 It also writes `docs/img/hero.svg` from the same data, so the video and the hero image always agree.
 Nothing in `src/` types a value by hand.
 

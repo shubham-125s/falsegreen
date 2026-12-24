@@ -26,15 +26,15 @@ switch ($Target) {
     'test' { Invoke-Step uv run pytest }
     'eval' {
         $verifier = if ($Arg) { $Arg } else { 'b0' }
-        Invoke-Step uv run python -m assay.eval.run --verifier $verifier
+        Invoke-Step uv run python -m falsegreen.eval.run --verifier $verifier
     }
     'report' {
         if (-not $Arg) { Write-Output 'usage: .\make.ps1 report runs\<id>'; exit 2 }
-        Invoke-Step uv run python -m assay.eval.report $Arg
+        Invoke-Step uv run python -m falsegreen.eval.report $Arg
     }
-    'reproduce' { Invoke-Step uv run python -m assay.eval.reproduce }
+    'reproduce' { Invoke-Step uv run python -m falsegreen.eval.reproduce }
     'explainer' {
-        Invoke-Step uv run python -m assay.explainer
+        Invoke-Step uv run python -m falsegreen.explainer
         Push-Location video
         try { Invoke-Step npm ci; Invoke-Step npm run render } finally { Pop-Location }
     }

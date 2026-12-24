@@ -1,5 +1,5 @@
 # M5 pilot of stage 3: 10 dev instances, to measure cost before the full dev run. Uses the model.
-# Run: python -m assay.eval.write_probes, then python -m assay.eval.stage_run, both with this file.
+# Run: python -m falsegreen.eval.write_probes, then python -m falsegreen.eval.stage_run, both with this file.
 stages: [diff]
 instances:           # the labelled M1 pilot instances (the tenth, from requests, has no label) ...
   - pytest-dev__pytest-6202

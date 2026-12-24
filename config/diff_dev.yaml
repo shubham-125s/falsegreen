@@ -1,5 +1,5 @@
 # M5: stage 3 on every labelled dev pair (never the test set). Same settings as config/diff_pilot.yaml.
-# Run: python -m assay.eval.write_probes, then python -m assay.eval.stage_run, both with this file.
+# Run: python -m falsegreen.eval.write_probes, then python -m falsegreen.eval.stage_run, both with this file.
 stages: [diff]
 diff:                # fixed before the first call: docs/PREREGISTRATION.md, 2026-12-16
   model: global.moonshotai.kimi-k3.1   # on Amazon Bedrock (D-033)

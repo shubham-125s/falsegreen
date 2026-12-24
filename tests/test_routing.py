@@ -7,8 +7,8 @@ from pathlib import Path
 import anthropic
 import pytest
 
-from assay.llm.gateway import Gateway, Message, ProviderReply
-from assay.llm.routing import RoutingProvider, bedrock_client, route
+from falsegreen.llm.gateway import Gateway, Message, ProviderReply
+from falsegreen.llm.routing import RoutingProvider, bedrock_client, route
 
 REPO_CONFIG = Path(__file__).resolve().parents[1] / "config"
 MSGS = [Message(role="user", content="hi")]

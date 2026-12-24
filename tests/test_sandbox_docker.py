@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from assay.sandbox.docker import DockerSandbox
+from falsegreen.sandbox.docker import DockerSandbox
 
 IMAGE = "bash:5.2"  # official bash image (alpine): has wget, nslookup and ip
 

@@ -1,12 +1,12 @@
 from pathlib import Path
 
-from assay import viz
+from falsegreen import viz
 
 
 def test_the_readme_figures_are_built_from_the_committed_run() -> None:
     for name, make in viz.FIGURES.items():
         assert (viz.OUT / name).read_text("utf-8") == make(), (
-            f"rerun: uv run python -m assay.viz ({name})"
+            f"rerun: uv run python -m falsegreen.viz ({name})"
         )
 
 

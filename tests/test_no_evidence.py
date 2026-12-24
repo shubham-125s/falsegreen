@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from assay.eval import run as er
-from assay.eval.fit_combiner import evidence_rows, load_features
-from assay.eval.run import LabelRow
-from assay.eval.verifiers import (
+from falsegreen.eval import run as er
+from falsegreen.eval.fit_combiner import evidence_rows, load_features
+from falsegreen.eval.run import LabelRow
+from falsegreen.eval.verifiers import (
     NO_GAPS,
     Cascade,
     Gaps,
@@ -22,8 +22,8 @@ from assay.eval.verifiers import (
     load_gaps,
     pairs_without_evidence,
 )
-from assay.stages.base import Stage, StageContext, StageError, StageResult
-from assay.stages.combine import CrossFit, Logistic
+from falsegreen.stages.base import Stage, StageContext, StageError, StageResult
+from falsegreen.stages.combine import CrossFit, Logistic
 from tests.test_eval_run import CFG, load_pair, write_labels
 
 PAIR = load_pair("i", "o/r", "s")

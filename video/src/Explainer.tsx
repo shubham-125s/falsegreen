@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
-// The one data file, written by `uv run python -m assay.explainer` from committed runs.
+// The one data file, written by `uv run python -m falsegreen.explainer` from committed runs.
 // Nothing below types a number: counts, ranks and test names all come from here.
 import data from "../public/falsegreen.json";
 
@@ -265,7 +265,7 @@ export const Explainer: React.FC = () => {
         </div>
       </div>
 
-      {/* proof: the focus patch, from `uv run python -m assay.demo` */}
+      {/* proof: the focus patch, from `uv run python -m falsegreen.demo` */}
       <div style={{ position: "absolute", left: GX + gridW + 100, top: GY - 10, width: 820, opacity: proofO }}>
         <div style={{ fontSize: 44, color: INK }}>rank {f.rank} of {data.patches}</div>
         <div style={{ fontSize: 40, color: INK, marginTop: 8 }}>P(wrong) {f.p_wrong.toFixed(3)}</div>

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from assay.eval.run import LabelRow
-from assay.eval.suite_trial import newest_per_repo
+from falsegreen.eval.run import LabelRow
+from falsegreen.eval.suite_trial import newest_per_repo
 
 
 def test_the_trial_takes_the_highest_number_not_the_last_string() -> None:

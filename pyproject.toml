@@ -1,5 +1,5 @@
 [project]
-name = "assay"
+name = "falsegreen"
 version = "0.0.0"
 description = "Cost-aware verifier for AI-written code patches"
 requires-python = ">=3.12,<3.13"
@@ -33,7 +33,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.mypy]
 strict = true
-files = ["assay", "tests"]
+files = ["falsegreen", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]

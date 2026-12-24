@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from assay.data import leaderboard as lb
-from assay.data.models import Candidate
-from assay.eval.peers import PeerPool
+from falsegreen.data import leaderboard as lb
+from falsegreen.data.models import Candidate
+from falsegreen.eval.peers import PeerPool
 from tests.test_leaderboard import FakeWeb
 
 

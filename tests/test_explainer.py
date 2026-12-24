@@ -1,11 +1,11 @@
 import json
 
-from assay import explainer
+from falsegreen import explainer
 
 
 def test_the_video_data_and_the_hero_are_built_from_the_committed_runs() -> None:
     d = explainer.build()
-    rerun = "rerun: uv run python -m assay.explainer"
+    rerun = "rerun: uv run python -m falsegreen.explainer"
     assert json.loads(explainer.DATA.read_text("utf-8")) == d, rerun
     assert explainer.HERO.read_text("utf-8") == explainer.hero(d), rerun
 

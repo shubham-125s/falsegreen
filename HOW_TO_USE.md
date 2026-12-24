@@ -1,7 +1,7 @@
 # How to use this kit
 
 ## Setup (once)
-1. Create an empty git repo named `assay` and copy this kit's contents into it (including the hidden `.claude/` folder).
+1. Create an empty git repo named `falsegreen` and copy this kit's contents into it (including the hidden `.claude/` folder).
 2. Make a first commit. Open Claude Code in the repo root.
 3. Set your hard budget in `config/budget.yaml` during M0 (suggested: $60 of your $80, keep $20 in reserve).
 

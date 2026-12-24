@@ -3,7 +3,7 @@ from __future__ import annotations
 import subprocess
 from typing import Any
 
-from assay.sandbox.docker import DockerSandbox, with_patch
+from falsegreen.sandbox.docker import DockerSandbox, with_patch
 
 
 class FakeDocker:

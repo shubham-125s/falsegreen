@@ -11,7 +11,7 @@ import anthropic
 import pytest
 from pydantic import BaseModel
 
-from assay.llm.gateway import (
+from falsegreen.llm.gateway import (
     AnthropicProvider,
     Budget,
     BudgetExceeded,

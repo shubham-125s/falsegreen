@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 import yaml
 
-from assay.eval import final
-from assay.eval.verifiers import REGISTRY, Pair, Prediction, Verifier
+from falsegreen.eval import final
+from falsegreen.eval.verifiers import REGISTRY, Pair, Prediction, Verifier
 from tests.test_eval_run import CFG, LABELS, load_pair, write_labels
 
 WRONG = {("sympy__sympy-1", "s1"), ("pytest-dev__pytest-3", "s1")}
@@ -189,7 +189,7 @@ def test_test_stage_configs_keep_the_settings_the_models_were_fitted_with(
 
 
 def test_the_git_check_names_what_is_not_committed() -> None:
-    assert final.uncommitted(["assay/__init__.py", "runs/never-made"]) == ["runs/never-made"]
+    assert final.uncommitted(["falsegreen/__init__.py", "runs/never-made"]) == ["runs/never-made"]
 
 
 def test_the_runs_the_scores_come_from_include_models_and_replays() -> None:

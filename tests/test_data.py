@@ -7,7 +7,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from assay.data.swebench import load_candidates, load_gold, load_instances, load_outcomes
+from falsegreen.data.swebench import load_candidates, load_gold, load_instances, load_outcomes
 
 ROW = {
     "instance_id": "psf__requests-1",

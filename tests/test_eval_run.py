@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from assay.data.models import Candidate, Instance
-from assay.eval import report as rp
-from assay.eval import run as er
-from assay.eval.verifiers import B0, REGISTRY, Pair, Prediction
+from falsegreen.data.models import Candidate, Instance
+from falsegreen.eval import report as rp
+from falsegreen.eval import run as er
+from falsegreen.eval.verifiers import B0, REGISTRY, Pair, Prediction
 
 CFG = {
     "seed": 20261206,

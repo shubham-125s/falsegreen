@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from assay.data import pilot
-from assay.data.models import Candidate, Gold, Instance
-from assay.data.pilot import label_instance, pick
-from assay.eval.run import pair_rows
-from assay.sandbox.docker import RunResult
+from falsegreen.data import pilot
+from falsegreen.data.models import Candidate, Gold, Instance
+from falsegreen.data.pilot import label_instance, pick
+from falsegreen.eval.run import pair_rows
+from falsegreen.sandbox.docker import RunResult
 
 INST = Instance(
     instance_id="o__r-1",

@@ -4,9 +4,9 @@ import random
 
 import pytest
 
-from assay.eval import power
-from assay.eval.bootstrap import decide
-from assay.eval.metrics import average_precision
+from falsegreen.eval import power
+from falsegreen.eval.bootstrap import decide
+from falsegreen.eval.metrics import average_precision
 
 
 def test_weighted_ap_equals_ap_of_the_resampled_pairs() -> None:
@@ -50,7 +50,7 @@ def test_simulated_labels_have_the_requested_rate_and_clustering() -> None:
 
 
 def test_simulated_scores_have_the_requested_auc() -> None:
-    from assay.eval.metrics import roc_auc
+    from falsegreen.eval.metrics import roc_auc
 
     rng = random.Random(1)
     labels = [power.draw_labels(rng, 3, rate=0.5, rho=0.2) for _ in range(1500)]

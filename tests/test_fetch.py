@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from assay.data import fetch as f
+from falsegreen.data import fetch as f
 
 
 def test_fetch_rejects_a_file_that_is_not_the_pinned_one(tmp_path: Path) -> None:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from assay.data import leaderboard as lb
+from falsegreen.data import leaderboard as lb
 
 META_S3 = "assets:\n  logs: s3://swe-bench-submissions/verified/e1/logs\n"
 META_GH = "assets:\n  logs: https://github.com/x/e2/tree/main/logs\n"
