@@ -1,6 +1,53 @@
 # Results
 
-Draft. Every figure comes from the run named next to it. Dev figures are development numbers: H1 to H3 are decided only on the single M7 run on the test split (`docs/PREREGISTRATION.md`).
+Every figure comes from the run named next to it. H1 is decided by the single M7 run on the test split, below. H2 and H3 were not tested on the test split (D-060), so for them only dev readings exist. Dev figures are development numbers, not decisions.
+
+## M7: the single test run
+
+**H1 is supported.** On the test split, stages 1-2 rank wrong patches better than B0 ("tests pass" means correct). PR-AUC is 0.333 against 0.034, a difference of +0.298 with a 98.33% interval of [+0.025, +0.817]. The pre-registered rule asks for a difference of at least 0.10 and a lower bound above 0, and both hold. H2 and H3: not tested (D-060).
+
+Run: `runs/20261224T063428Z-40bb20`, the only run on the test split (D-015). It scores the held-out pairs with the dev models unchanged (`config/verifier_test.yaml`), from the stage 1-2 evidence of `runs/20261221T180139Z-e015b9`, and labels from `runs/20261218T192502Z-6ddfc9`. Every pair had evidence (`without_evidence` 0).
+
+Sample: 293 labelled pairs from 104 instances in 10 repositories, **10 of them wrong**, from 7 instances (5 in sympy, 1 in pylint, 1 in xarray). Intervals come from 2,000 bootstrap resamples of instances.
+
+| system | PR-AUC | difference in PR-AUC from B0 | ROC-AUC (95%) | recall at 10% false alarms (95%) | ECE |
+|---|---|---|---|---|---|
+| B0 | 0.034 [0.007, 0.072] | | 0.500 | 0.000 | 0.034 |
+| **Stages 1-2 (primary)** | 0.333 [0.045, 0.837] | +0.298 [+0.025, +0.817] | 0.831 [0.679, 0.987] | 0.500 [0.125, 1.000] | 0.021 |
+| Stage 1 alone (ablation) | 0.086 [0.014, 0.266] | +0.052 [+0.002, +0.182] | 0.695 [0.429, 0.878] | 0.200 [0.000, 0.632] | 0.028 |
+| Stage 2 alone (ablation) | 0.578 [0.117, 1.000] | +0.544 [+0.232, +0.895] | 0.956 [0.890, 0.998] | 0.900 [0.455, 1.000] | 0.027 |
+
+PR-AUC intervals of the systems are 98.33%; the differences are 98.33% for the primary system and 95% for the exploratory ablations.
+
+- **How much better is not known.** With 10 wrong patches the interval runs from +0.025 to +0.817. The test shows that stages 1-2 help, not by how much.
+- **Stage 2 does the work.** Alone it does better than stages 1-2 together (PR-AUC 0.578 against 0.333). The static features of stage 1 push some wrong patches down: one wrong patch of sympy-14248 falls to rank 239 of 293 under stages 1-2. This is an exploratory comparison; choosing stage 2 alone now would be choosing on the test split.
+- **Calibration:** the combiners are L2 logistic regressions fitted on dev, used as Platt scaling (D-057). ECE on test is 0.021 for stages 1-2.
+- **Cost:** no model call, 0 dollars per verdict. Stage 2 takes 2198.671 container seconds per verdict on average [1831.493, 2611.759] (95%), including two runs of the whole suite on the base commit.
+
+### What stage 2 sees on test
+
+Every one of the 10 wrong patches breaks at least one existing test. So do 86 of the 283 correct patches, which is why the score still makes false alarms. The figures come from the evidence run and the labels above.
+
+- **Caught (examples, test):** sympy-12489 (`test_tensor_can.py::test_canonical_free`, ranked 1st), pylint-6903 (two patches, `tests/benchmark/test_baseline_benchmarks.py`), sympy-20801 (`test_args.py`, `test_line.py::test_are_concurrent_2d`), sympy-12419 (`test_wester.py::test_P30`).
+- **Ranked low by stages 1-2 (examples, test):** sympy-14248 (three patches, `test_MatrixElement_printing` in two printers), sympy-18763 (`test_latex_subs`), xarray-3305 (`test_dataset_attr_retention`). All of them break a test, and stage 2 alone ranks most of them higher; it is the static features that pull them down.
+- **False alarms (examples, test):** django-15161 (three correct patches break `test_deconstruct`, possibly because the fix itself changes what the old test expects; not checked), pytest-7205 (three patches, `test_show_fixtures_with_parameter_ids`), sympy's code-quality test (`test_code_quality.py::test_files`, the only new failure of 16 correct patches, a style check). In 22 instances every patch breaks a test although none is wrong.
+- For dev examples of the same kinds, see "What stage 2 sees" under H1 on dev below.
+
+### Limits of the test result
+
+- **Part of stage 2's signal is built into the labels.** A label says "wrong" when tests near the fix break, and stage 2 runs those tests too, in their base version. On dev, most wrong patches it flagged were also flagged by tests that played no part in the labels; this split was not computed on test.
+- 10 wrong patches from 7 instances, 5 of them in sympy. The result says little about repositories with no wrong patch in the sample (astropy, django, matplotlib, requests, pytest, scikit-learn, sphinx).
+- Labels are a lower bound on "wrong": breakage outside the tests the labels were made from is not seen.
+
+### Deviations from the pre-registration
+
+All are in the deviations log of `docs/PREREGISTRATION.md`, each dated and written before the result it could affect. Those that touch the M7 run:
+
+- **H1 only** (2026-12-19, D-060): stage 3, B1, stage 5 and the cascade were not run on the test split, for cost. H2 and H3 are not tested. H1 kept its 98.33% interval.
+- **Platt scaling** (2026-12-18, D-057): calibration by the dev logistic regressions, with no step added.
+- **A rerun of the test stage run** (2026-12-21, D-061): the first run (`runs/20261220T113148Z-803e27`) filled its disk; 80 pairs had no evidence and 11 container runs carried disk errors. Every container run from the moment the disk filled was run again with the same settings, before any test label or score was seen.
+- **More data and the refit** (2026-12-16 and 2026-12-17, D-043 to D-050): the test split is the old held-out list plus new instances from six more repositories, cut to their first ids, labelled by the dev rules.
+- The final run itself ran once. A first attempt stopped with the session that started it, before it scored all pairs, read any label or wrote a run; it was started again unchanged.
 
 ## H1 on dev (M4): stages 1-2 against B0
 
