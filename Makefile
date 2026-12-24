@@ -1,4 +1,4 @@
-.PHONY: setup lint test eval report
+.PHONY: setup lint test eval report reproduce
 
 setup:
 	uv sync
@@ -21,3 +21,7 @@ eval:
 # rebuild the report of an existing run: make report RUN=runs/<id>
 report:
 	uv run python -m assay.eval.report $(RUN)
+
+# rebuild the dev H1 table and the M7 test table from committed predictions and check them
+reproduce:
+	uv run python -m assay.eval.reproduce
