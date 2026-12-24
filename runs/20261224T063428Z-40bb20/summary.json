@@ -1,0 +1,72 @@
+{
+  "comparisons": {
+    "baseline": "b0",
+    "h1": "supported",
+    "stage1": {
+      "PR-AUC": {
+        "difference": 0.051785664327841534,
+        "hi": 0.1822965158059612,
+        "level": 0.95,
+        "lo": 0.002462171116171936
+      },
+      "ROC-AUC": {
+        "difference": 0.19452296819787984,
+        "hi": 0.3781458238679387,
+        "level": 0.95,
+        "lo": -0.0705148792680626
+      },
+      "Recall at 10% false alarms": {
+        "difference": 0.2,
+        "hi": 0.6316985645933008,
+        "level": 0.95,
+        "lo": 0.0
+      }
+    },
+    "stage2": {
+      "PR-AUC": {
+        "difference": 0.54416576171269,
+        "hi": 0.8951201030644176,
+        "level": 0.95,
+        "lo": 0.23211541123057905
+      },
+      "ROC-AUC": {
+        "difference": 0.45618374558303887,
+        "hi": 0.4977319667912671,
+        "level": 0.95,
+        "lo": 0.39005055297428187
+      },
+      "Recall at 10% false alarms": {
+        "difference": 0.9,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.45454545454545453
+      }
+    },
+    "stages12": {
+      "PR-AUC": {
+        "difference": 0.29844683868395894,
+        "hi": 0.8172498170503097,
+        "level": 0.9833333333333333,
+        "lo": 0.024611121818591868
+      },
+      "ROC-AUC": {
+        "difference": 0.33144876325088335,
+        "hi": 0.48716423055708763,
+        "level": 0.95,
+        "lo": 0.17895838277974177
+      },
+      "Recall at 10% false alarms": {
+        "difference": 0.5,
+        "hi": 1.0,
+        "level": 0.95,
+        "lo": 0.125
+      }
+    }
+  },
+  "h1": "supported",
+  "h2": "not tested",
+  "h3": "not tested",
+  "instances": 104,
+  "pairs": 293,
+  "wrong": 10
+}
