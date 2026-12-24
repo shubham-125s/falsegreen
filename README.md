@@ -45,7 +45,7 @@ uv sync                  # Python 3.12, installs pinned dependencies
 make reproduce           # Windows: .\make.ps1 reproduce
 ```
 
-`make reproduce` rebuilds the dev H1 table and the test table above from the committed predictions and labels in `runs/`: metrics, bootstrap intervals and comparisons, then checks every table line against the committed reports (about a minute). `make test` runs the test suite; `uv run python -m assay.eval.numbers` checks every number in `docs/RESULTS.md` against the runs it cites.
+`make reproduce` rebuilds the dev H1 table and the test table above from the committed predictions and labels in `runs/`: metrics, bootstrap intervals and comparisons, then checks every table line against the committed reports (about a minute). `uv run python -m assay.demo` shows one real wrong-but-passing patch (sympy-12489 on test): "tests pass" gives every patch the same score, stages 1-2 rank it first of 293, with the tests it breaks. `make test` runs the test suite; `uv run python -m assay.eval.numbers` checks every number in `docs/RESULTS.md` against the runs it cites.
 
 ## Full rerun (hours of machine time, costs money)
 
