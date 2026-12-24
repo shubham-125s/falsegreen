@@ -1,4 +1,6 @@
-# Assay: does a test-passing AI patch actually fix the bug?
+# falsegreen: catching AI patches that pass their tests but are wrong
+
+A "false green" is a patch whose tests turn green although it does not fix the bug. **Assay** is the verifier in this repository that looks for them.
 
 AI coding agents often submit patches that pass the benchmark's tests and are still wrong: the tests are weak, or the patch changes behaviour nobody tested.
 Assay takes a repository, an issue and a candidate patch, and estimates the probability that the patch is wrong although its tests pass.
@@ -17,25 +19,21 @@ Hypotheses and metrics were pre-registered (`docs/PREREGISTRATION.md`), and the 
 | Stage 1 alone (static features, ablation) | 0.086 [0.014, 0.266] | +0.052 [+0.002, +0.182] | 0.695 [0.429, 0.878] | 0.200 [0.000, 0.632] |
 | Stage 2 alone (existing test suite, ablation) | 0.578 [0.117, 1.000] | +0.544 [+0.232, +0.895] | 0.956 [0.890, 0.998] | 0.900 [0.455, 1.000] |
 
+![PR-AUC with 98.33% intervals: B0 0.034, stage 1 alone 0.086, stages 1-2 0.333, stage 2 alone 0.578](docs/img/pr_auc.svg)
+
+![Ranking of the 293 test patches: B0 ties them all; stages 1-2 catch 5 of the 10 wrong patches at 10% false alarms, stage 2 alone 9](docs/img/ranking.svg)
+
 PR-AUC intervals are 98.33% for the systems and for the primary difference, 95% for the exploratory ablation differences. H1 asked for a PR-AUC gain of at least 0.10 with a lower bound above 0: both hold. H2 (stage 3, model-written probes) and H3 (a cost-aware cascade against an LLM judge) were not tested on the test split, for cost (D-060); their dev readings are in `docs/RESULTS.md`. No model call is needed for stages 1-2.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    I[repo at base commit<br/>+ issue + candidate patch] --> S1[Stage 1<br/>static features of the diff]
-    I --> S2[Stage 2<br/>run the repo's existing tests<br/>on base and on patch, in a sandbox]
-    S1 --> C[Combiner<br/>L2 logistic regression,<br/>fitted on dev]
-    S2 --> C
-    C --> P["P(wrong)"]
-    P -.->|most suspicious third,<br/>dev only| J[Stage 5<br/>LLM judge with<br/>stages 1-2 evidence]
-    I -.->|dev only| S3[Stage 3<br/>model-written probes:<br/>change, consensus, issue checks]
-```
+![Assay pipeline: the patch goes to stage 1 (static features of the diff) and stage 2 (the repository's own tests, sandboxed); a combiner turns both into P(wrong)](docs/img/pipeline.svg)
+
+Stages 3 and 5 (model-written probes, an LLM judge) and the cascade were evaluated on dev only.
 
 - **Stage 1** reads the diff only: files touched, checks removed, special cases added, files the issue does not mention.
 - **Stage 2** runs every test file of the repository at the base commit twice, then with the patch, in a Docker sandbox with no network, dropped capabilities and resource limits. A test that passes on base and fails twice with the patch is a new failure.
 - **Labels** (ground truth) come from the official fix's tests, extended with tests near the fix, run against each patch; gold data is used only for labels and scoring, never by a verifier (CLAUDE.md, rule 1).
-- Stages 3 and 5 and the cascade exist and were evaluated on dev only (dashed above).
 
 ## Quickstart (5 minutes, no Docker, no cloud, no model call)
 
