@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from assay.data.models import Candidate, Instance
-from assay.sandbox.docker import RunResult
-from assay.sandbox.testlog import END, START
-from assay.stages.base import StageContext, StageError, StageResult
-from assay.stages.static import StaticStage, parse_patch
-from assay.stages.suite import SuiteStage, image_for, parse_suite, suite_executed, suite_script
+from falsegreen.data.models import Candidate, Instance
+from falsegreen.sandbox.docker import RunResult
+from falsegreen.sandbox.testlog import END, START
+from falsegreen.stages.base import StageContext, StageError, StageResult
+from falsegreen.stages.static import StaticStage, parse_patch
+from falsegreen.stages.suite import SuiteStage, image_for, parse_suite, suite_executed, suite_script
 
 INST = Instance(
     instance_id="pytest-dev__pytest-1",

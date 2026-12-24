@@ -1,4 +1,4 @@
-# Hard spending limits in USD, enforced by assay/llm/gateway.py before every model call.
+# Hard spending limits in USD, enforced by falsegreen/llm/gateway.py before every model call.
 # Spend is summed from runs/ledger.jsonl (the source of truth).
 # A "run" is one end-to-end pipeline command that writes one runs/<id>/ directory.
 total_usd: 50.0

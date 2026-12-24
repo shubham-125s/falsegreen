@@ -1,4 +1,4 @@
-# M5: two exploratory checks behind the stage 3 ablation (assay/eval/stage3_checks.py).
+# M5: two exploratory checks behind the stage 3 ablation (falsegreen/eval/stage3_checks.py).
 combiner: config/combiner.yaml
 combiner_run: runs/20261216T131552Z-c6a317
 diff: config/diff_dev.yaml

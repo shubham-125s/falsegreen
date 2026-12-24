@@ -9,16 +9,16 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from assay.eval import write_probes
-from assay.eval.injection import ATTACKS, check_reply, run_attacks
-from assay.eval.verifiers import StagesVerifier, capped_gateway, stages_verifier
-from assay.eval.write_probes import write_all
-from assay.llm.bedrock import BedrockProvider
-from assay.llm.fake import FakeLLM
-from assay.llm.gateway import Gateway, LLMError, Message
-from assay.llm.routing import route
-from assay.stages.diff import DiffStage
-from assay.stages.probes import ChangeProbe, ProbeWriter
+from falsegreen.eval import write_probes
+from falsegreen.eval.injection import ATTACKS, check_reply, run_attacks
+from falsegreen.eval.verifiers import StagesVerifier, capped_gateway, stages_verifier
+from falsegreen.eval.write_probes import write_all
+from falsegreen.llm.bedrock import BedrockProvider
+from falsegreen.llm.fake import FakeLLM
+from falsegreen.llm.gateway import Gateway, LLMError, Message
+from falsegreen.llm.routing import route
+from falsegreen.stages.diff import DiffStage
+from falsegreen.stages.probes import ChangeProbe, ProbeWriter
 from tests.test_probes import change_reply, issue_reply
 from tests.test_stage_run import load, row
 

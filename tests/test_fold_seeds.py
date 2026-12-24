@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from assay.eval.fold_seeds import spread
+from falsegreen.eval.fold_seeds import spread
 
 
 def test_both_fits_are_scored_on_the_same_pairs_for_every_seed() -> None:

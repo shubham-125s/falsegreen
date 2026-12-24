@@ -5,8 +5,8 @@ import inspect
 import pytest
 from pydantic import BaseModel
 
-from assay.llm.fake import FakeLLM
-from assay.llm.gateway import LLM, Gateway, LLMError, Message
+from falsegreen.llm.fake import FakeLLM
+from falsegreen.llm.gateway import LLM, Gateway, LLMError, Message
 from tests.conftest import GatewayFactory
 
 MSGS = [Message(role="user", content="hi")]

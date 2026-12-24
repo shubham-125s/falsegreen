@@ -2,12 +2,12 @@
 
 ![Animation, 20-second loop: 293 green squares, one per AI patch in the held-out test split, all passing their tests. 10 of them are wrong, yet 'tests pass' scores every one the same. A scan line stands for stages 1-2 (reading the diff, then running the repository's own tests in a sandbox). The squares then re-sort by P(wrong), and only after sorting do the 10 wrong patches turn red and get an X: 5 fall before the 10% false-alarm line and 5 are missed. The top-ranked patch, sympy__sympy-12489, breaks 54 tests that passed before.](docs/img/hero.svg)
 
-A 38-second version with captions: [docs/media/falsegreen.mp4](docs/media/falsegreen.mp4). Both are built from one data file, regenerated from the committed runs by `uv run python -m assay.explainer`.
+A 38-second version with captions: [docs/media/falsegreen.mp4](docs/media/falsegreen.mp4). Both are built from one data file, regenerated from the committed runs by `uv run python -m falsegreen.explainer`.
 
-A "false green" is a patch whose tests turn green although it does not fix the bug. **Assay** is the verifier in this repository that looks for them.
+A "false green" is a patch whose tests turn green although it does not fix the bug. falsegreen is a verifier that looks for them.
 
 AI coding agents often submit patches that pass the benchmark's tests and are still wrong: the tests are weak, or the patch changes behaviour nobody tested.
-Assay takes a repository, an issue and a candidate patch, and estimates the probability that the patch is wrong although its tests pass.
+falsegreen takes a repository, an issue and a candidate patch, and estimates the probability that the patch is wrong although its tests pass.
 It is measured against an external ground truth: labels built from extended tests on SWE-bench Verified, never seen by the verifier.
 Hypotheses and metrics were pre-registered (`docs/PREREGISTRATION.md`), and the held-out test split was run exactly once.
 **Result: on the test split, running the repository's own existing test suite (stages 1-2) ranks wrong patches clearly better than "tests pass" (H1 supported), but with 10 wrong patches nobody can say by how much.**
@@ -31,7 +31,7 @@ PR-AUC intervals are 98.33% for the systems and for the primary difference, 95% 
 
 ## How it works
 
-![Assay pipeline: the patch goes to stage 1 (static features of the diff) and stage 2 (the repository's own tests, sandboxed); a combiner turns both into P(wrong)](docs/img/pipeline.svg)
+![falsegreen pipeline: the patch goes to stage 1 (static features of the diff) and stage 2 (the repository's own tests, sandboxed); a combiner turns both into P(wrong)](docs/img/pipeline.svg)
 
 Stages 3 and 5 (model-written probes, an LLM judge) and the cascade were evaluated on dev only.
 
@@ -47,16 +47,16 @@ uv sync                  # Python 3.12, installs pinned dependencies
 make reproduce           # Windows: .\make.ps1 reproduce
 ```
 
-`make reproduce` rebuilds the dev H1 table and the test table above from the committed predictions and labels in `runs/`: metrics, bootstrap intervals and comparisons, then checks every table line against the committed reports (about a minute). `uv run python -m assay.demo` shows one real wrong-but-passing patch (sympy-12489 on test): "tests pass" gives every patch the same score, stages 1-2 rank it first of 293, with the tests it breaks. `make test` runs the test suite; `uv run python -m assay.eval.numbers` checks every number in `docs/RESULTS.md` against the runs it cites.
+`make reproduce` rebuilds the dev H1 table and the test table above from the committed predictions and labels in `runs/`: metrics, bootstrap intervals and comparisons, then checks every table line against the committed reports (about a minute). `uv run python -m falsegreen.demo` shows one real wrong-but-passing patch (sympy-12489 on test): "tests pass" gives every patch the same score, stages 1-2 rank it first of 293, with the tests it breaks. `make test` runs the test suite; `uv run python -m falsegreen.eval.numbers` checks every number in `docs/RESULTS.md` against the runs it cites.
 
 ## Full rerun (hours of machine time, costs money)
 
 Every step is a committed, cached, resumable job; its run directory in `runs/` records config, seed and git commit.
 
-1. `uv run python -m assay.data.fetch`: the pinned SWE-bench Verified file into `data/raw/` (gitignored, checked byte for byte). Leaderboard patches are fetched on first use.
-2. Labels: `uv run python -m assay.data.pilot config/labels_dev.yaml` (and `labels_dev2.yaml`); the test split: `uv run python -m assay.data.held_out_labels config/labels_held_out.yaml`. Each pair runs twice in Docker.
-3. Stages 1-2: `uv run python -m assay.eval.stage_run config/stages_dev_all.yaml` (dev) or `config/stages_test.yaml` (test).
-4. Fit and score on dev: `uv run python -m assay.eval.fit_combiner` (the fitted models in use: `runs/20261218T123304Z-4e48eb`, settings in its `config.yaml`), then `make eval VERIFIER=stages12`. The single test run, `uv run python -m assay.eval.final`, refuses to run again: the test split is used once.
+1. `uv run python -m falsegreen.data.fetch`: the pinned SWE-bench Verified file into `data/raw/` (gitignored, checked byte for byte). Leaderboard patches are fetched on first use.
+2. Labels: `uv run python -m falsegreen.data.pilot config/labels_dev.yaml` (and `labels_dev2.yaml`); the test split: `uv run python -m falsegreen.data.held_out_labels config/labels_held_out.yaml`. Each pair runs twice in Docker.
+3. Stages 1-2: `uv run python -m falsegreen.eval.stage_run config/stages_dev_all.yaml` (dev) or `config/stages_test.yaml` (test).
+4. Fit and score on dev: `uv run python -m falsegreen.eval.fit_combiner` (the fitted models in use: `runs/20261218T123304Z-4e48eb`, settings in its `config.yaml`), then `make eval VERIFIER=stages12`. The single test run, `uv run python -m falsegreen.eval.final`, refuses to run again: the test split is used once.
 
 Measured machine time: the held-out stage 1-2 rerun executed 57,877.7 container seconds (`runs/20261221T180139Z-e015b9`); the new-dev stage run 45,296.0 (`runs/20261217T150514Z-4da1e5`). We used EC2 Spot `c5.4xlarge` machines (16 CPUs, 7 containers at once) at about $0.25-0.28 an hour, so a full held-out stage run is roughly 4 to 15 hours, a few dollars. Container images need disk: give a machine 150 GB and keep `remove_images: true` (D-061). Model calls (stage 3, judges, dev only) cost $19.23 in total (`runs/ledger.jsonl`), at assumed prices (D-033); stages 1-2 need none.
 
@@ -78,6 +78,6 @@ Measured machine time: the held-out stage 1-2 rerun executed 57,877.7 container 
 
 ## Repository map
 
-`assay/` (data, sandbox, stages, llm gateway, eval), `config/` (every experiment), `runs/` (immutable outputs, one per run), `docs/RESULTS.md` (all figures with their runs), `docs/PREREGISTRATION.md` (hypotheses and the dated deviations log), `docs/DECISIONS.md` (D-001 to D-061), `docs/THREAT_MODEL.md`, `docs/MODEL_CARD.md`.
+`falsegreen/` (data, sandbox, stages, llm gateway, eval), `config/` (every experiment), `runs/` (immutable outputs, one per run), `docs/RESULTS.md` (all figures with their runs), `docs/PREREGISTRATION.md` (hypotheses and the dated deviations log), `docs/DECISIONS.md` (D-001 to D-061), `docs/THREAT_MODEL.md`, `docs/MODEL_CARD.md`.
 
 License: MIT.

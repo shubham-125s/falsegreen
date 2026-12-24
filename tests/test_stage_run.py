@@ -3,11 +3,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from assay.data.models import Candidate, Instance
-from assay.eval.run import LabelRow
-from assay.eval.stage_run import run_stages, schedule
-from assay.eval.verifiers import Pair
-from assay.stages.base import StageContext, StageError, StageResult
+from falsegreen.data.models import Candidate, Instance
+from falsegreen.eval.run import LabelRow
+from falsegreen.eval.stage_run import run_stages, schedule
+from falsegreen.eval.verifiers import Pair
+from falsegreen.stages.base import StageContext, StageError, StageResult
 
 
 def row(iid: str, repo: str, sub: str) -> LabelRow:

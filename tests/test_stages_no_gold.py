@@ -7,15 +7,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-STAGES = Path(__file__).resolve().parents[1] / "assay" / "stages"
+STAGES = Path(__file__).resolve().parents[1] / "falsegreen" / "stages"
 GOLD_MODULES = [
-    "assay.data.labels",
-    "assay.data.pilot",
-    "assay.data.recheck",
-    "assay.data.swebench",
-    "assay.data.leaderboard",
-    "assay.data.split",
-    "assay.eval",
+    "falsegreen.data.labels",
+    "falsegreen.data.pilot",
+    "falsegreen.data.recheck",
+    "falsegreen.data.swebench",
+    "falsegreen.data.leaderboard",
+    "falsegreen.data.split",
+    "falsegreen.eval",
 ]
 GOLD_NAMES = {
     "Gold", "Outcome", "load_gold", "load_outcomes", "fail_to_pass", "pass_to_pass",
@@ -46,12 +46,12 @@ def test_no_stage_names_a_gold_field() -> None:
 
 
 def test_the_scan_catches_a_gold_import() -> None:
-    assert names_used("from assay.data.models import Gold") & GOLD_NAMES
+    assert names_used("from falsegreen.data.models import Gold") & GOLD_NAMES
     assert names_used("x.test_patch") & GOLD_NAMES
 
 
 def test_importing_the_stages_loads_no_gold_module() -> None:
-    modules = [f"assay.stages.{p.stem}" for p in STAGES.glob("*.py") if p.stem != "__init__"]
+    modules = [f"falsegreen.stages.{p.stem}" for p in STAGES.glob("*.py") if p.stem != "__init__"]
     code = (
         f"import sys, importlib\nfor m in {modules!r}: importlib.import_module(m)\n"
         f"bad = [m for m in sys.modules if m.startswith(tuple({GOLD_MODULES!r}))]\n"

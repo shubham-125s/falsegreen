@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from assay.data.models import Instance
-from assay.data.split import cut, dev_ids, extend, load_cut, select, split_ids
+from falsegreen.data.models import Instance
+from falsegreen.data.split import cut, dev_ids, extend, load_cut, select, split_ids
 
 
 def _inst(iid: str, repo: str) -> Instance:

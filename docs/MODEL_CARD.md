@@ -1,4 +1,4 @@
-# Model and method card: Assay stages 1-2
+# Model and method card: falsegreen stages 1-2
 
 **What it is:** a verifier that estimates P(wrong) for an AI-written patch that passes its tests. The pre-registered primary system (stages 1-2) combines static features of the diff (stage 1) with new failures of the repository's existing test suite (stage 2) in an L2-regularised logistic regression.
 

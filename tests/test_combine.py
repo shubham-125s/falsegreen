@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from assay.eval import compare, overlap
-from assay.eval import run as er
-from assay.eval.bootstrap import decide
-from assay.eval.fit_combiner import cross_fit
-from assay.eval.verifiers import (
+from falsegreen.eval import compare, overlap
+from falsegreen.eval import run as er
+from falsegreen.eval.bootstrap import decide
+from falsegreen.eval.fit_combiner import cross_fit
+from falsegreen.eval.verifiers import (
     B0,
     REGISTRY,
     Pair,
@@ -20,9 +20,9 @@ from assay.eval.verifiers import (
     split_signals,
     with_evidence,
 )
-from assay.sandbox.docker import RunResult
-from assay.stages.base import StageContext, StageResult
-from assay.stages.combine import CrossFit, Logistic, choose_l2, fit, folds
+from falsegreen.sandbox.docker import RunResult
+from falsegreen.stages.base import StageContext, StageResult
+from falsegreen.stages.combine import CrossFit, Logistic, choose_l2, fit, folds
 from tests.test_eval_run import CFG, load_pair, write_labels
 
 

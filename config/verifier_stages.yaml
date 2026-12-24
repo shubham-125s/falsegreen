@@ -1,11 +1,11 @@
-# The stage verifiers of assay/eval/verifiers.py. Since the refit: old and new dev together
+# The stage verifiers of falsegreen/eval/verifiers.py. Since the refit: old and new dev together
 # (pre-registration, 2026-12-16 and 2026-12-17). M4 to M6 used the models and runs of old dev
 # only; their values are in git history and in each run's config.yaml.
 stages: config/stages_dev_all.yaml
 diff: config/diff_dev_all.yaml
 judge: config/judge_stage5_all.yaml
 b1: config/judge_b1_all.yaml
-combiner_run: runs/20261218T123304Z-4e48eb  # written by assay.eval.fit_combiner
+combiner_run: runs/20261218T123304Z-4e48eb  # written by falsegreen.eval.fit_combiner
 escalated: judge_cal  # the cascade's escalated pairs: the judge's recalibrated P(wrong)
 evidence_runs:       # per stage, its committed run: pairs it has no result for are scored by rule
   static: runs/20261218T115925Z-e50dc0

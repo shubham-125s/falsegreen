@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from assay import runs
-from assay.runs import new_run, write_summary
+from falsegreen import runs
+from falsegreen.runs import new_run, write_summary
 
 
 def test_new_run_writes_the_convention(tmp_path: Path) -> None:

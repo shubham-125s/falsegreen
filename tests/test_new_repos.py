@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from assay.data import labels as lab
-from assay.data.models import Instance
-from assay.sandbox.testlog import END, START, apply_failed, files_pattern, parse_log
-from assay.stages.static import is_test
-from assay.stages.suite import SUITES, parse_suite, setup_script, suite_script
+from falsegreen.data import labels as lab
+from falsegreen.data.models import Instance
+from falsegreen.sandbox.testlog import END, START, apply_failed, files_pattern, parse_log
+from falsegreen.stages.static import is_test
+from falsegreen.stages.suite import SUITES, parse_suite, setup_script, suite_script
 from tests.test_stages import run_suite
 
 NEW = [

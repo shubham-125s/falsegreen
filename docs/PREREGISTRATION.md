@@ -200,3 +200,5 @@ Changes to how labels are built, made during the M1 pilot, before any verifier e
   - **H1 does not change:** same systems (B0 and stages 1-2), margin, bootstrap, seed, models and decision rule. Its interval stays at 98.33%, although only one hypothesis is left: the level was set for three, and loosening it now would make support easier to reach. Stage 1 alone and stage 2 alone stay as exploratory ablations.
   - **No later test of H2 or H3 on this test set counts as confirmatory:** the single run (D-015) will have shown its labels.
 - 2026-12-21: **the held-out stage 1-2 run is repeated for what its full disk lost** (D-061), before any test label or test score was seen. 80 of 293 pairs had no evidence and 11 cached container runs carried disk errors. Every container run from the moment the disk filled runs again, on the same kind of machine with the same settings; only images are now removed after use. The rerun's output is the evidence of the M7 run.
+
+Note (2026-12-24): Assay, the verifier named above, was renamed falsegreen (D-062); nothing pre-registered changed.

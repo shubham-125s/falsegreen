@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from assay.data import labels as lab
-from assay.data.models import Candidate
+from falsegreen.data import labels as lab
+from falsegreen.data.models import Candidate
 
 TEST_PATCH = (
     "diff --git a/pkg/tests/test_a.py b/pkg/tests/test_a.py\n--- a/pkg/tests/test_a.py\n"

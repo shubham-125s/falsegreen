@@ -11,14 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from assay.data.models import Candidate, Instance
-from assay.llm.fake import FakeLLM
-from assay.sandbox.docker import RunResult
-from assay.sandbox.testlog import END, START
-from assay.stages.base import StageContext, StageError, StageResult
-from assay.stages.diff import DiffStage
-from assay.stages.probe_run import parse_probes, probe_commands
-from assay.stages.probes import ProbeWriter
+from falsegreen.data.models import Candidate, Instance
+from falsegreen.llm.fake import FakeLLM
+from falsegreen.sandbox.docker import RunResult
+from falsegreen.sandbox.testlog import END, START
+from falsegreen.stages.base import StageContext, StageError, StageResult
+from falsegreen.stages.diff import DiffStage
+from falsegreen.stages.probe_run import parse_probes, probe_commands
+from falsegreen.stages.probes import ProbeWriter
 
 INST = Instance(
     instance_id="sympy__sympy-1", repo="sympy/sympy", base_commit="c", version="1",

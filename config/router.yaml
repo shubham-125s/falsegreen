@@ -1,4 +1,4 @@
-# Refitted on old and new dev together (D-051; refitted with the variant it is for, D-053, D-054). Written by assay.eval.fit_router; copied from the run named below.
+# Refitted on old and new dev together (D-051; refitted with the variant it is for, D-053, D-054). Written by falsegreen.eval.fit_router; copied from the run named below.
 # M6's values, fitted on old dev only, are in git history (runs/20261216T172727Z-6f5f33).
 combiner_run: runs/20261218T123304Z-4e48eb
 commit: ea1f1e04104ede790cd604a40c4feab705a40b70

@@ -5,9 +5,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # final.py and held_out_labels.py read it; split.py writes the file once (open mode "x").
 ALLOWED = {
-    Path("assay/eval/final.py"),
-    Path("assay/data/split.py"),
-    Path("assay/data/held_out_labels.py"),  # labels the held-out set, blind (M7)
+    Path("falsegreen/eval/final.py"),
+    Path("falsegreen/data/split.py"),
+    Path("falsegreen/data/held_out_labels.py"),  # labels the held-out set, blind (M7)
     Path("tests/test_held_out.py"),  # checks that job's list against the files
 }
 # the held-out job's reader and label table: only these may name them (D-056)
@@ -49,7 +49,7 @@ def test_the_scan_covers_every_test_split_file() -> None:
 
 def test_leakage_scan_sees_the_package() -> None:
     files = _code_files()
-    assert Path("assay/data/swebench.py") in files
+    assert Path("falsegreen/data/swebench.py") in files
     assert Path("tests/test_data.py") in files
 
 

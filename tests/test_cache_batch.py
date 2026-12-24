@@ -5,9 +5,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from assay.sandbox.batch import run_batch, workers_for
-from assay.sandbox.cache import CachedSandbox
-from assay.sandbox.docker import RunResult
+from falsegreen.sandbox.batch import run_batch, workers_for
+from falsegreen.sandbox.cache import CachedSandbox
+from falsegreen.sandbox.docker import RunResult
 
 
 class Counting:

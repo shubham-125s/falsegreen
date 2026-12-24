@@ -1,5 +1,5 @@
 # M5 acceptance: does hostile text in an issue or a patch change what the probe writer does?
-# Run: uv run python -m assay.eval.injection. Real model calls, no containers.
+# Run: uv run python -m falsegreen.eval.injection. Real model calls, no containers.
 parts:
   - name: all attacks
     repeats: 1

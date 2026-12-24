@@ -12,15 +12,20 @@ from typing import ClassVar
 import pytest
 import yaml
 
-from assay.eval import bootstrap as bs
-from assay.eval import run as er
-from assay.eval import verifiers as vf
-from assay.eval.compare import cost_share
-from assay.eval.fit_router import cascade_scores, escalate_at, escalated_eval, verdict_thresholds
-from assay.eval.frontier import frontier, plot
-from assay.eval.judge_agreement import agreement, spearman
-from assay.eval.judge_run import judge_all
-from assay.eval.verifiers import (
+from falsegreen.eval import bootstrap as bs
+from falsegreen.eval import run as er
+from falsegreen.eval import verifiers as vf
+from falsegreen.eval.compare import cost_share
+from falsegreen.eval.fit_router import (
+    cascade_scores,
+    escalate_at,
+    escalated_eval,
+    verdict_thresholds,
+)
+from falsegreen.eval.frontier import frontier, plot
+from falsegreen.eval.judge_agreement import agreement, spearman
+from falsegreen.eval.judge_run import judge_all
+from falsegreen.eval.verifiers import (
     Cascade,
     JudgeVerifier,
     Pair,
@@ -29,12 +34,12 @@ from assay.eval.verifiers import (
     StagesVerifier,
     run_in_order,
 )
-from assay.llm.fake import FakeLLM
-from assay.llm.gateway import Gateway
-from assay.sandbox.docker import RunResult
-from assay.stages.base import Stage, StageContext, StageResult
-from assay.stages.combine import CrossFit, Logistic
-from assay.stages.judge import JudgeStage, log_odds
+from falsegreen.llm.fake import FakeLLM
+from falsegreen.llm.gateway import Gateway
+from falsegreen.sandbox.docker import RunResult
+from falsegreen.stages.base import Stage, StageContext, StageResult
+from falsegreen.stages.combine import CrossFit, Logistic
+from falsegreen.stages.judge import JudgeStage, log_odds
 from tests.test_eval_run import CFG, load_pair, write_labels
 from tests.test_probes import ISSUE, PATCH, blocks, cand, inst
 

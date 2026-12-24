@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from assay.llm.gateway import Budget, Effort, Gateway, Message, ModelPrice, ProviderReply
+from falsegreen.llm.gateway import Budget, Effort, Gateway, Message, ModelPrice, ProviderReply
 
 # 100 input tokens at $1/M + 50 output tokens at $2/M = $0.0002 per call.
 PRICES = {"m": ModelPrice(input_per_mtok=1.0, output_per_mtok=2.0)}

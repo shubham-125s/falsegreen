@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from assay.data import pilot
-from assay.data.held_out_labels import held_out_ids, main
-from assay.data.split import dev_ids, load_cut
+from falsegreen.data import pilot
+from falsegreen.data.held_out_labels import held_out_ids, main
+from falsegreen.data.split import dev_ids, load_cut
 
 
 def test_the_held_out_list_is_the_old_one_and_the_first_new_ids_per_repo() -> None:

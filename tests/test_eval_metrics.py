@@ -9,7 +9,7 @@ import math
 
 import pytest
 
-from assay.eval import metrics as m
+from falsegreen.eval import metrics as m
 
 
 def test_average_precision_step_wise() -> None:

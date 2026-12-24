@@ -1,4 +1,4 @@
-# Dev/test split (D-008, docs/PREREGISTRATION.md). Used once by `python -m assay.data.split`.
+# Dev/test split (D-008, docs/PREREGISTRATION.md). Used once by `python -m falsegreen.data.split`.
 dataset: data/raw/swebench_verified_78f471bf655a3137b2e8a75af1501690ec009ec3.parquet
 dataset_revision: 78f471bf655a3137b2e8a75af1501690ec009ec3  # SWE-bench/SWE-bench_Verified on HF
 repos:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from assay.eval import stage3_checks as sc
+from falsegreen.eval import stage3_checks as sc
 
 OK, BAD, OTHER = ("ok", "1"), ("AssertionError", ""), ("ok", "2")
 

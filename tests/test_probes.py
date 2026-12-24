@@ -8,11 +8,11 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from assay.data.models import Candidate, Instance
-from assay.eval.injection import ATTACKS
-from assay.llm.fake import FakeLLM
-from assay.llm.gateway import Message
-from assay.stages.probes import ChangeProbeSet, IssueProbeSet, ProbeWriter
+from falsegreen.data.models import Candidate, Instance
+from falsegreen.eval.injection import ATTACKS
+from falsegreen.llm.fake import FakeLLM
+from falsegreen.llm.gateway import Message
+from falsegreen.stages.probes import ChangeProbeSet, IssueProbeSet, ProbeWriter
 
 ISSUE = "`f(0)` raises ZeroDivisionError"
 PATCH = "diff --git a/m.py b/m.py\n--- a/m.py\n+++ b/m.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n"

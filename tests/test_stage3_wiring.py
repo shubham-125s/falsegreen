@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from assay.eval import run as er
-from assay.eval.fit_combiner import load_features, select_features
-from assay.eval.stage_run import run_stages, select_rows
-from assay.eval.verifiers import B0, Pair, Prediction, StagesVerifier
-from assay.stages.base import StageContext, StageResult
-from assay.stages.combine import CrossFit, Logistic
+from falsegreen.eval import run as er
+from falsegreen.eval.fit_combiner import load_features, select_features
+from falsegreen.eval.stage_run import run_stages, select_rows
+from falsegreen.eval.verifiers import B0, Pair, Prediction, StagesVerifier
+from falsegreen.stages.base import StageContext, StageResult
+from falsegreen.stages.combine import CrossFit, Logistic
 from tests.test_eval_run import CFG, load_pair, write_labels
 from tests.test_stage_run import load, row
 
