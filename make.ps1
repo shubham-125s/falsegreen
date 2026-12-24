@@ -1,9 +1,9 @@
-# Windows equivalent of the Makefile. Usage: .\make.ps1 <setup|lint|test|eval|report|reproduce>
+# Windows equivalent of the Makefile. Usage: .\make.ps1 <setup|lint|test|eval|report|reproduce|explainer>
 #   .\make.ps1 eval [verifier]       (default b0; like make eval VERIFIER=b0)
 #   .\make.ps1 report runs\<id>      (like make report RUN=runs/<id>)
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('setup', 'lint', 'test', 'eval', 'report', 'reproduce')]
+    [ValidateSet('setup', 'lint', 'test', 'eval', 'report', 'reproduce', 'explainer')]
     [string]$Target,
     [string]$Arg = ''
 )
@@ -33,4 +33,9 @@ switch ($Target) {
         Invoke-Step uv run python -m assay.eval.report $Arg
     }
     'reproduce' { Invoke-Step uv run python -m assay.eval.reproduce }
+    'explainer' {
+        Invoke-Step uv run python -m assay.explainer
+        Push-Location video
+        try { Invoke-Step npm ci; Invoke-Step npm run render } finally { Pop-Location }
+    }
 }
