@@ -1,6 +1,6 @@
 # Status (update at the end of every session)
 
-**Current milestone:** M7 done: the single test run supports H1 (`runs/20261224T063428Z-40bb20`); M8 (packaging) is next
+**Current milestone:** M8 (packaging) done on branch `m8-packaging`; the project is complete once it is merged. H1 supported on the single test run (`runs/20261224T063428Z-40bb20`).
 **Last session:** 2026-12-18, branches `m7-refit`, `m7-ablation`, `m7-hardening`, `m7-hardening-2`, all merged into `main` (local, not pushed): the refit on old and new dev, the M5 ablation on it, two independent reviews and their fixes; $0 of model calls
 
 ## Done
@@ -89,7 +89,7 @@ AWS resources: the pilot bucket and security group `assay-m7` were deleted on 20
 - From M0: `AnthropicProvider` is tested only against a stub; the token estimate is a heuristic; the ledger has no file lock; costs of calls that time out after server processing are not logged; prices in `config/models.yaml` are hand-copied.
 
 ## Next session should start with
-1. M8: packaging (README, technical report). Read `prompts/M8.md`.
+1. M8 done: README, `make reproduce`, demo (`assay.demo`), LICENSE (MIT), `docs/THREAT_MODEL.md`, `docs/MODEL_CARD.md`, `SECURITY.md`, `CONTRIBUTING.md`, `docs/WRITEUP.md`. Fresh clone (2026-12-24): reproduce, demo and the number check pass; in the full suite `test_diff_stage.py::test_the_real_script_reports_what_each_probe_did` failed once and passed 3 of 3 alone (timing: 3-second probe limits on a busy laptop). Open: the `final-config` tag is local only.
 2. Open the session in `falsegreen/falsegreen`. All work is on `main`, local only; push `main` or keep the laptop's copy safe.
 3. The test split has been used: no further run on it counts as confirmatory.
 4. Machines: fetch inputs from S3 themselves and upload results every 2 minutes (scripts in `m7-run/` next to the repository, `launch9.sh` and `setup9.sh`). The AWS login (`aws login --profile falsegreen`, in a normal terminal) expires after some hours; the laptop may sleep.
