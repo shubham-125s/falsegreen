@@ -1,5 +1,9 @@
 # falsegreen: catching AI patches that pass their tests but are wrong
 
+![Animation, 20-second loop: 293 green squares, one per AI patch in the held-out test split, all passing their tests. 10 of them are wrong, yet 'tests pass' scores every one the same. A scan line stands for stages 1-2 (reading the diff, then running the repository's own tests in a sandbox). The squares then re-sort by P(wrong), and only after sorting do the 10 wrong patches turn red and get an X: 5 fall before the 10% false-alarm line and 5 are missed. The top-ranked patch, sympy__sympy-12489, breaks 54 tests that passed before.](docs/img/hero.svg)
+
+A 38-second version with captions: [docs/media/falsegreen.mp4](docs/media/falsegreen.mp4). Both are built from one data file, regenerated from the committed runs by `uv run python -m assay.explainer`.
+
 A "false green" is a patch whose tests turn green although it does not fix the bug. **Assay** is the verifier in this repository that looks for them.
 
 AI coding agents often submit patches that pass the benchmark's tests and are still wrong: the tests are weak, or the patch changes behaviour nobody tested.

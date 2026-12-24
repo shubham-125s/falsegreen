@@ -1,4 +1,4 @@
-.PHONY: setup lint test eval report reproduce
+.PHONY: setup lint test eval report reproduce explainer
 
 setup:
 	uv sync
@@ -25,3 +25,8 @@ report:
 # rebuild the dev H1 table and the M7 test table from committed predictions and check them
 reproduce:
 	uv run python -m assay.eval.reproduce
+
+# rebuild the explainer data and docs/img/hero.svg from the runs, then render docs/media/falsegreen.mp4
+explainer:
+	uv run python -m assay.explainer
+	cd video && npm ci && npm run render
