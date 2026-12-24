@@ -1,4 +1,4 @@
-"""The only path to a language model (CLAUDE.md rule 4).
+"""The only path to a language model (CONTRIBUTING.md, rule 4).
 
 Every call is priced, checked against config/budget.yaml before it is sent,
 appended to runs/ledger.jsonl after it returns, and cached on disk.
