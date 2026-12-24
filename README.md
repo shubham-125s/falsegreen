@@ -2,8 +2,6 @@
 
 ![Animation, 20-second loop: 293 green squares, one per AI patch in the held-out test split, all passing their tests. 10 of them are wrong, yet 'tests pass' scores every one the same. A scan line stands for stages 1-2 (reading the diff, then running the repository's own tests in a sandbox). The squares then re-sort by P(wrong), and only after sorting do the 10 wrong patches turn red and get an X: 5 fall before the 10% false-alarm line and 5 are missed. The top-ranked patch, sympy__sympy-12489, breaks 54 tests that passed before.](docs/img/hero.svg)
 
-A 38-second version with captions: [docs/media/falsegreen.mp4](docs/media/falsegreen.mp4). Both are built from one data file, regenerated from the committed runs by `uv run python -m falsegreen.explainer`.
-
 A "false green" is a patch whose tests turn green although it does not fix the bug. falsegreen is a verifier that looks for them.
 
 AI coding agents often submit patches that pass the benchmark's tests and are still wrong: the tests are weak, or the patch changes behaviour nobody tested.
@@ -37,7 +35,7 @@ Stages 3 and 5 (model-written probes, an LLM judge) and the cascade were evaluat
 
 - **Stage 1** reads the diff only: files touched, checks removed, special cases added, files the issue does not mention.
 - **Stage 2** runs every test file of the repository at the base commit twice, then with the patch, in a Docker sandbox with no network, dropped capabilities and resource limits. A test that passes on base and fails twice with the patch is a new failure.
-- **Labels** (ground truth) come from the official fix's tests, extended with tests near the fix, run against each patch; gold data is used only for labels and scoring, never by a verifier (CLAUDE.md, rule 1).
+- **Labels** (ground truth) come from the official fix's tests, extended with tests near the fix, run against each patch; gold data is used only for labels and scoring, never by a verifier.
 
 ## Quickstart (5 minutes, no Docker, no cloud, no model call)
 
@@ -74,10 +72,10 @@ Measured machine time: the held-out stage 1-2 rerun executed 57,877.7 container 
 - **Stage 3, model-written probes (H2, dev only):** no reliable gain over stages 1-2 (PR-AUC +0.040, interval includes 0), and at equal regularisation strengths none. Many issue-only probes were wrong themselves.
 - **The cascade (H3, dev only):** it saved model cost (40% of the judge's) but could not be told apart from the judge, and both were weak (PR-AUC 0.122 against 0.144).
 - **Stage 1 adds noise to stage 2:** on test, stage 2 alone did better than stages 1-2 together (exploratory, chosen on test, so not a claim).
-- **Infrastructure:** the first held-out stage run filled a 150 GB disk with container images and lost 80 pairs; it was rerun before any label was seen (D-061). Dev numbers depend on the fold seed (D-051).
+- **Dev numbers depend on the fold seed** used to fit the combiner (D-051).
 
 ## Repository map
 
-`falsegreen/` (data, sandbox, stages, llm gateway, eval), `config/` (every experiment), `runs/` (immutable outputs, one per run), `docs/RESULTS.md` (all figures with their runs), `docs/PREREGISTRATION.md` (hypotheses and the dated deviations log), `docs/DECISIONS.md` (D-001 to D-061), `docs/THREAT_MODEL.md`, `docs/MODEL_CARD.md`.
+`falsegreen/` (data, sandbox, stages, llm gateway, eval), `config/` (every experiment), `runs/` (immutable outputs, one per run), `docs/RESULTS.md` (all figures with their runs), `docs/PREREGISTRATION.md` (hypotheses and the dated deviations log), `docs/DECISIONS.md` (every design decision, dated), `docs/THREAT_MODEL.md`, `docs/MODEL_CARD.md`.
 
 License: MIT.
