@@ -1,9 +1,9 @@
-# Windows equivalent of the Makefile. Usage: .\make.ps1 <setup|lint|test|eval|report>
+# Windows equivalent of the Makefile. Usage: .\make.ps1 <setup|lint|test|eval|report|reproduce>
 #   .\make.ps1 eval [verifier]       (default b0; like make eval VERIFIER=b0)
 #   .\make.ps1 report runs\<id>      (like make report RUN=runs/<id>)
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('setup', 'lint', 'test', 'eval', 'report')]
+    [ValidateSet('setup', 'lint', 'test', 'eval', 'report', 'reproduce')]
     [string]$Target,
     [string]$Arg = ''
 )
@@ -32,4 +32,5 @@ switch ($Target) {
         if (-not $Arg) { Write-Output 'usage: .\make.ps1 report runs\<id>'; exit 2 }
         Invoke-Step uv run python -m assay.eval.report $Arg
     }
+    'reproduce' { Invoke-Step uv run python -m assay.eval.reproduce }
 }
